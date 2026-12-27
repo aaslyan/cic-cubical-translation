@@ -1,0 +1,6 @@
+name = "cic-cubical"
+version = "0.1.0"
+defaultTargets = ["CicCubical"]
+
+[[lean_lib]]
+name = "CicCubical"
