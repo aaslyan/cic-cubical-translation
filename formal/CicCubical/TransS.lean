@@ -584,6 +584,15 @@ mutual
         DefConvS Γ f f' (.pi A B) →
         DefConvS Γ a a' A →
         DefConvS Γ (.app f a) (.app f' a') (subst0 a B)
+    | cong_lam {Γ A b b' B u v} :
+        HasTypeS Γ A (.type u) →
+        HasTypeS (A :: Γ) B (.type v) →
+        DefConvS (A :: Γ) b b' B →
+        DefConvS Γ (.lam A b) (.lam A b') (.pi A B)
+    | cong_mkRec1 {Γ a a' A u} :
+        HasTypeS Γ A (.type u) →
+        DefConvS Γ a a' A →
+        DefConvS Γ (.mkRec1 a) (.mkRec1 a') (.rec1 A)
 end
 
 /-- Full Stratum S conversion trace (`PathConvS`), extending `DefConvS` with the
@@ -2197,6 +2206,13 @@ mutual
       have hfPi := CcttS.ConvCS.conv_ty (fwdS_defConv_sound hf) (.elU_uPi hAU hBU)
       have hres := CcttS.ConvCS.cong_app hfPi (fwdS_defConv_sound ha)
       rw [fwdS_subst0]; exact hres
+    | .cong_lam hA hB hb =>
+      have hAU := elU_conv_type (fwdS_sound hA)
+      have hBU := elU_conv_type (fwdS_sound hB)
+      exact .conv_ty (.cong_lam (.refl (.ElU hAU)) (fwdS_defConv_sound hb)) (.symm (.elU_uPi hAU hBU))
+    | .cong_mkRec1 hA ha =>
+      have hAU := elU_conv_type (fwdS_sound hA)
+      exact .conv_ty (.cong_mkRec1 (fwdS_defConv_sound ha)) (.symm (.elU_uRec1 hAU))
 end
 
 /-- **Theorem 2c (Path-Obligation Soundness):**

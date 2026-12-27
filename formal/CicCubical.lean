@@ -6,4 +6,5 @@ import CicCubical.TransS
 import CicCubical.NonConservativity
 import CicCubical.EpsElim
 import CicCubical.ModelCore
+import CicCubical.ReverseHSet
 import CicCubical.AxiomCheck

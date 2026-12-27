@@ -6,19 +6,26 @@ import CicCubical.TransS
 import CicCubical.NonConservativity
 import CicCubical.EpsElim
 import CicCubical.ModelCore
+import CicCubical.ReverseHSet
 
 /-!
 # Axiom Audit Gate (`AxiomCheck`)
 
 Prints the exact axiom footprint of every headline theorem in `CicCubical`
-across Stratum L (Phase 1) and Stratum S (Phase 2).
+across Stratum L (Phase 1), Stratum S (Phase 2), the classical Kan cubical-set
+model core (Phase 3), and the reverse hSet translation / Stratum H separation
+(Phase 4a).
 
-- All Stratum L theorems (plus `CcttS.el_proof_irrel`, `TransS.fwdS_*`, and
-  `NonConservativity.ccttS_proves_empty1_eq_empty2*`) depend on **zero axioms**.
-- Constructive `EpsElim.eps_elim_term` / `EpsElim.eps_elim` depend only on `[propext]`
-  (zero `Classical.choice`, zero `Quot.sound`).
+- All Stratum L theorems (plus `CcttS.el_proof_irrel`, `TransS.fwdS_*`,
+  `NonConservativity.ccttS_proves_empty1_eq_empty2*`, `ReverseHSet.cicS_uip`,
+  `ReverseHSet.CcttHSet.el_proof_irrel`, and `ReverseHSet.homotopy_obstruction_cicS`)
+  depend on **zero axioms**.
+- Constructive `EpsElim.eps_elim_term` / `EpsElim.eps_elim` depend only on `[propext]`,
+  and `ReverseHSet.bwdHSet_sound` / `ReverseHSet.bwdHSet_conv_sound` depend only on
+  `[propext, Quot.sound]` (zero `Classical.choice`).
 - Semantic / ZFC model theorems (`IterSet.*`, `NonConservativity.cicS_not_*`,
-  `EpsElim.eps_elim_sharp`) depend only on Lean 4's standard axioms
+  `EpsElim.eps_elim_sharp`, `ModelCore.*`, `ReverseHSet.conservativityS_typeEqFree`,
+  `ReverseHSet.homotopy_obstruction`) depend only on Lean 4's standard axioms
   (`propext`, `Classical.choice`, `Quot.sound`).
 -/
 
@@ -68,3 +75,13 @@ across Stratum L (Phase 1) and Stratum S (Phase 2).
 #print axioms CicCubical.ModelCore.hset_ac
 #print axioms CicCubical.ModelCore.bz_loop_ne_refl
 #print axioms CicCubical.ModelCore.modelCore_summary
+
+-- Phase 4a: Reverse hSet Translation, Type-Equality-Free Conservativity, & Stratum H Separation (Theorems 6a, 3b, 6b)
+#print axioms CicCubical.ReverseHSet.cicS_uip
+#print axioms CicCubical.ReverseHSet.CcttHSet.el_proof_irrel
+#print axioms CicCubical.ReverseHSet.bwdHSet_sound
+#print axioms CicCubical.ReverseHSet.bwdHSet_conv_sound
+#print axioms CicCubical.ReverseHSet.eval_noUnivOrEmpty2_eq
+#print axioms CicCubical.ReverseHSet.conservativityS_typeEqFree
+#print axioms CicCubical.ReverseHSet.homotopy_obstruction_cicS
+#print axioms CicCubical.ReverseHSet.homotopy_obstruction
