@@ -38,7 +38,7 @@ This project addresses all four systematically, combining pen-and-paper semantic
 | Phase 0 | Literature audit, formal specification of $\mathsf{CIC}_0$ and $\mathsf{CCTT}_0$, blueprint & plan | Complete |
 | Phase 1 | Lean 4 mechanization of Stratum $\mathcal{L}$ (syntax, typing, bidirectional translation, soundness & conservativity) | Complete |
 | Phase 2 | Lean 4 mechanization of Stratum $\mathcal{S}$ (`Ω`, `Coded`, forward soundness, non-conservativity counterexample, `eps`-elimination) | Complete |
-| Phase 3 | Classical Kan cubical-set consistency model of $\mathsf{CCTT} + \eta_\bot + \mathsf{lem} + \mathsf{ac}$ (paper proof + formalized finite/core fragments) | Pending |
+| Phase 3 | Classical Kan cubical-set consistency model of $\mathsf{CCTT} + \eta_\bot + \mathsf{lem} + \mathsf{ac}$ (paper proof + formalized finite/core fragments) | Complete |
 | Phase 4 | Reverse $\mathcal{L} + \mathcal{S}_{\mathrm{hSet}} \to \mathsf{CIC}$ translation theorem + prototype bidirectional tool on pure-logic benchmarks | Pending |
 | Phase 5 | LaTeX paper draft, related-work positioning, and reproducible artifact packaging | Pending |
 | Phase 6 | Adversarial audit, axiom/sorry checks, visual PDF review, submission readiness | Pending |

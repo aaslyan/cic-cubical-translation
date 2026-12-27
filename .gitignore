@@ -1,5 +1,6 @@
 .DS_Store
 formal/.lake/
+formal/lake-manifest.json
 paper/*.aux
 paper/*.bbl
 paper/*.blg

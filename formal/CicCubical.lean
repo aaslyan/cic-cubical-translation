@@ -5,4 +5,5 @@ import CicCubical.IterSet
 import CicCubical.TransS
 import CicCubical.NonConservativity
 import CicCubical.EpsElim
+import CicCubical.ModelCore
 import CicCubical.AxiomCheck

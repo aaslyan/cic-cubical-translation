@@ -5,6 +5,7 @@ import CicCubical.IterSet
 import CicCubical.TransS
 import CicCubical.NonConservativity
 import CicCubical.EpsElim
+import CicCubical.ModelCore
 
 /-!
 # Axiom Audit Gate (`AxiomCheck`)
@@ -52,3 +53,18 @@ across Stratum L (Phase 1) and Stratum S (Phase 2).
 #print axioms CicCubical.EpsElim.eps_elim_term
 #print axioms CicCubical.EpsElim.eps_elim
 #print axioms CicCubical.EpsElim.eps_elim_sharp
+
+-- Phase 3: Classical Kan Cubical-Set Model Structural Core (Theorem 5)
+#print axioms CicCubical.ModelCore.presheaf_lem_obstruction
+#print axioms CicCubical.ModelCore.empty_strict_initial
+#print axioms CicCubical.ModelCore.empty_sec_strict_eta
+#print axioms CicCubical.ModelCore.empty_x1_locality
+#print axioms CicCubical.ModelCore.el_strict_irrel
+#print axioms CicCubical.ModelCore.kan_inhab_iff_zeroVertex
+#print axioms CicCubical.ModelCore.kan_inhab_restrict_iff
+#print axioms CicCubical.ModelCore.kan_hprop_bool_classifier
+#print axioms CicCubical.ModelCore.kan_strictProp_lem
+#print axioms CicCubical.ModelCore.kan_hprop_dec_splitting
+#print axioms CicCubical.ModelCore.hset_ac
+#print axioms CicCubical.ModelCore.bz_loop_ne_refl
+#print axioms CicCubical.ModelCore.modelCore_summary
