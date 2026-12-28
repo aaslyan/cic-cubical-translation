@@ -1,0 +1,162 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stmaryrd}
+\usepackage{mathpartir}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric,calc}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=teal!60!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\pdfstringdefDisableCommands{%
+  \def\CICO{CIC0}%
+  \def\CCTTO{CCTT0}%
+  \def\StratL{L}%
+  \def\StratS{S}%
+  \def\StratH{H}%
+  \def\StratSh{S-hSet}%
+  \def\CCTTHSet{CCTT(L+S-hSet)}%
+  \def\El{El}%
+  \def\etabot{eta-bot}%
+  \def\eps{eps}%
+  \def\lem{lem}%
+  \def\ac{ac}%
+  \def\cSetKan{cSet-Kan}%
+  \def\FF{F}%
+  \def\code#1{#1}%
+}
+
+% Clean theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Macros for calculi, strata, and semantics
+\newcommand{\CIC}{\mathsf{CIC}}
+\newcommand{\CICO}{\mathsf{CIC}_0}
+\newcommand{\CCTT}{\mathsf{CCTT}}
+\newcommand{\CCTTO}{\mathsf{CCTT}_0}
+\newcommand{\StratL}{\mathcal{L}}
+\newcommand{\StratS}{\mathcal{S}}
+\newcommand{\StratH}{\mathcal{H}}
+\newcommand{\StratSh}{\mathcal{S}_{\mathrm{hSet}}}
+\newcommand{\CICL}{\mathsf{CIC}_{\StratL}}
+\newcommand{\CCTTL}{\mathsf{CCTT}_{\StratL}}
+\newcommand{\CICS}{\mathsf{CIC}_{\StratL+\StratS}}
+\newcommand{\CCTTS}{\mathsf{CCTT}_{\StratL+\StratS}}
+\newcommand{\CCTTHSet}{\mathsf{CCTT}_{\StratL+\StratSh}}
+
+\newcommand{\Prop}{\mathsf{Prop}}
+\newcommand{\Type}{\mathsf{Type}}
+\newcommand{\Sort}{\mathsf{Sort}}
+\newcommand{\Eq}{\mathsf{Eq}}
+\newcommand{\Path}{\mathsf{Path}}
+\newcommand{\El}{\mathsf{El}}
+\newcommand{\Om}{\Omega}
+\newcommand{\Coded}{\mathsf{Coded}}
+\newcommand{\IsProp}{\mathsf{IsProp}}
+\newcommand{\IsSet}{\mathsf{IsSet}}
+\newcommand{\Dec}{\mathsf{Dec}}
+\newcommand{\Trunc}[1]{\| #1 \|_1}
+\newcommand{\Quot}{\mathsf{Quot}}
+\newcommand{\Nonempty}{\mathsf{Nonempty}}
+\newcommand{\lem}{\mathsf{lem}}
+\newcommand{\ac}{\mathsf{ac}}
+\newcommand{\eps}{\mathsf{eps}}
+\newcommand{\Eps}{\mathsf{Eps}}
+\newcommand{\etabot}{\eta_\bot}
+\newcommand{\coe}{\mathsf{coe}}
+\newcommand{\hcom}{\mathsf{hcom}}
+\newcommand{\com}{\mathsf{com}}
+\newcommand{\fhcom}{\mathsf{fhcom}}
+\newcommand{\refl}{\mathsf{refl}}
+\newcommand{\rfl}{\mathsf{rfl}}
+\newcommand{\loopcon}{\mathsf{loop}}
+\newcommand{\base}{\mathsf{base}}
+\newcommand{\Empty}{\mathsf{Empty}}
+\newcommand{\EmptyOne}{\mathsf{Empty}_1}
+\newcommand{\EmptyTwo}{\mathsf{Empty}_2}
+\newcommand{\Unit}{\mathsf{Unit}}
+\newcommand{\Bool}{\mathsf{Bool}}
+\newcommand{\Nat}{\mathsf{Nat}}
+\newcommand{\Vset}{V}
+\newcommand{\Ucod}{U}
+\newcommand{\II}{\mathbb{I}}
+\newcommand{\FF}{\mathbb{F}}
+\newcommand{\cube}{\square}
+\newcommand{\psh}[1]{\widehat{#1}}
+\newcommand{\cSetKan}{\mathbf{cSet}_{\mathrm{Kan}}}
+\newcommand{\Set}{\mathbf{Set}}
+\newcommand{\sSet}{\mathbf{sSet}}
+\newcommand{\Top}{\mathbf{Top}}
+\newcommand{\ZFC}{\mathsf{ZFC}}
+\newcommand{\Con}{\mathsf{Con}}
+\newcommand{\fwd}[1]{\llbracket #1 \rrbracket_{\to}}
+\newcommand{\bwd}[1]{\llbracket #1 \rrbracket_{\leftarrow}}
+\newcommand{\fwds}[1]{\llbracket #1 \rrbracket_{\to}^{\StratS}}
+\newcommand{\bwdh}[1]{\llbracket #1 \rrbracket_{\leftarrow}^{\mathrm{hSet}}}
+\DeclareRobustCommand{\code}[1]{\relax\ifmmode\text{\normalfont\footnotesize\ttfamily #1}\else{\normalfont\footnotesize\ttfamily #1}\fi}
+\DeclareRobustCommand{\tcode}[1]{{\normalfont\scriptsize\ttfamily #1}}
+\newcommand{\rulelbl}[1]{\textnormal{\textsc{#1}}}
+
+% Tighter list spacing
+\setlist[itemize]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=2pt,topsep=3pt}
+
+% Color palette for TikZ diagrams
+\definecolor{stratumLbg}{RGB}{232,244,248}
+\definecolor{stratumLbd}{RGB}{32,110,145}
+\definecolor{stratumSbg}{RGB}{240,247,235}
+\definecolor{stratumSbd}{RGB}{60,128,60}
+\definecolor{stratumHbg}{RGB}{252,238,236}
+\definecolor{stratumHbd}{RGB}{178,58,52}
+\definecolor{neutralbg}{RGB}{246,246,248}
+\definecolor{neutralbd}{RGB}{100,104,114}
+
+\title{\textbf{Separating Logic, Set Theory, and Homotopy:}\\[3pt]
+\large Sound, Stratified, and Bidirectional Translation Between Lean~4 (CIC) and Cartesian Cubical Type Theory}
+
+\author{Standalone Metatheory Technical Report}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Translating machine-checked proofs across proof assistants with incompatible foundations requires reconciling fundamentally different treatments of propositions, equality, quotients, and choice. Recent empirical work translating hundreds of thousands of theorems from Lean~4---a Calculus of Inductive Constructions ($\CICO$) with impredicative proof-irrelevant $\Prop$, quotients, and global Hilbert choice---into AnTT---a predicative Cartesian Cubical Type Theory ($\CCTTO$) with strict empty-type $\etabot$, univalent $V$-types, higher inductive types, and opt-in classical axioms $\lem$ and $\ac$---demonstrates that large-scale cross-kernel rechecking is practical. Yet its metatheory remains unresolved: the two foundations are not equivalent, iterative-set encodings collapse type distinctions that Lean leaves open, the elimination of universe-polymorphic Hilbert choice ($\eps$) over set-level $\ac + \lem$ rests on an unchecked informal argument, no published model establishes the relative consistency of $\CCTTO + \etabot + \lem + \ac$, and translation operates in one direction only.
+
+We resolve all four gaps by separating \emph{logic} ($\StratL$), \emph{set theory} ($\StratS$), and \emph{homotopy} ($\StratH$) into three explicit strata. Over formalized core calculi $\CICO$ and $\CCTTO$, we establish six theorems: (1)~on pure dependent logic ($\StratL$), $\CICL$ and $\CCTTL$ are bidirectionally equivalent and conservative without iterative sets or choice; (2)~forward translation of $\CICS$ into $\CCTTO + \etabot + \lem + \eps$ via $\Om$/$\El$ and Aczel iterative sets ($\Coded$) is sound, with explicit path-transport casts characterizing every non-definitional conversion; (3)~$\Coded$ is provably \emph{non-conservative} on type equality (collapsing distinct empty types $\EmptyOne, \EmptyTwo$ in $\Ucod$), yet \emph{conservative} on type-equality-free statements; (4)~universe-polymorphic $\eps$ is formally eliminable over $\ac + \lem$ for $\eps$-free propositions with finite universe footprint and no $\eps$-mentioning parameterless inductives---and this side condition is sharp; (5)~$\CCTTO + \etabot + \lem + \ac$ (and hence $+\eps$) is consistent relative to $\ZFC$ with Grothendieck universes via a classical Kan cubical-set model $\cSetKan$ that refutes naive presheaf $\lem$ while preserving $\pi_1(S^1) \cong \mathbb{Z}$; and (6)~the hSet-guarded fragment $\CCTTHSet$ translates soundly back into $\CICS$, whereas full $\CCTTO$ strictly cannot embed into $\CICS$ preserving paths as $\Eq$.
+
+We mechanize the core calculi, stratified translations, non-conservativity counterexamples, $\eps$-elimination and sharpness obstruction, reverse hSet translation, and structural lemmas of $\cSetKan$ in Lean~4 ($16{,}320$ lines, zero Mathlib, zero \code{sorry}, standard axioms only), and validate bidirectional proof transport empirically with a prototype tool rechecked by Lean~4 and AnTT's dual-kernel verifier (\code{antt-core --kernel both}).
+\end{abstract}
+
+\input{sec1}
+\input{sec2}
+\input{sec3}
+\input{sec4}
+\input{sec5}
+\input{sec6}
+\input{sec7}
+\input{sec8}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

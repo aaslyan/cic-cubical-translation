@@ -1,0 +1,51 @@
+\section{Stratum \texorpdfstring{$\StratL$}{L}: Bidirectional Equivalence of Pure Dependent Logic}\label{sec:stratumL}
+
+A widespread misconception in translating Lean~4 into cubical type theory is that \emph{every} Lean theorem requires Aczel iterative sets ($\Coded$) and global choice ($\eps$). We show that on Stratum~$\StratL$---pure dependent logic over algebraic/decidable types with strict propositions---neither iterative sets nor choice is needed: $\CICL$ and $\CCTTL$ are bidirectionally equivalent and conservative.
+
+\subsection{Judgmental Proof Irrelevance of \texorpdfstring{$\El(p)$}{El(p)} from \texorpdfstring{$\etabot$}{eta-bot}}
+
+In $\CCTTL$, we represent Lean's strict proposition universe $\Prop$ via the two-element type $\Om := \Bool : \Type_0$ (with constructors $\mathsf{ofalse}, \mathsf{otrue}$) and the decoding record:
+\[
+  \El(p : \Om) \;:=\; \mathsf{record}\,\{\,\mathsf{holds} : \Path_\Om(p, \mathsf{ofalse}) \to \bot\,\}.
+\]
+Even though $\CCTTO$ has no primitive proof-irrelevant sort $\mathsf{SProp}$~\cite{gilbert2019sprop}, the combination of record-$\eta$, function-$\eta$, and empty-type $\etabot$ derives \emph{judgmental} proof irrelevance for $\El(p)$ internally.
+
+\begin{lemma}[Internal Proof Irrelevance of $\El$; \code{CcttL.el\_proof\_irrel}]\label{lem:el-irrel}
+In $\CCTTL$ (with \rulelbl{Eta-Bot}, \rulelbl{Rec-Eta}, and function-$\eta$), for every $\Gamma \vdash p : \Om$ and $\Gamma \vdash u, v : \El(p)$,
+\[
+  \Gamma \vdash_{\CCTTL} u \equiv v : \El(p).
+\]
+\end{lemma}
+\begin{proof}
+Extend the context by $q : \Path_\Om(p, \mathsf{ofalse})$. Then both $(u.\mathsf{holds})\, q$ and $(v.\mathsf{holds})\, q$ have type $\bot$ in $\Gamma, q : \Path_\Om(p, \mathsf{ofalse})$. Applying \rulelbl{Eta-Bot} gives $\Gamma, q \vdash (u.\mathsf{holds})\, q \equiv (v.\mathsf{holds})\, q : \bot$. By function-$\eta$, $\Gamma \vdash u.\mathsf{holds} \equiv v.\mathsf{holds} : \Path_\Om(p, \mathsf{ofalse}) \to \bot$. Finally, by \rulelbl{Rec-Eta} on the single-field record $\El(p)$, $\Gamma \vdash u \equiv v : \El(p)$.
+\end{proof}
+
+Crucially, this derivation is purely syntactic and constructive (it uses zero axioms in our Lean~4 mechanization \code{CcttL.el\_proof\_irrel}), and it works for \emph{open} neutral terms $p : \Om$, matching $\CICO$'s \textsc{Prop-Irrel} rule directly.
+
+\subsection{Stratified Translations on \texorpdfstring{$\StratL$}{L}}
+
+Over algebraic base types ($\Empty$, $\Unit$, $\Bool$, $\Nat$, lists, binary trees, and general W-types with decidable equality), Hedberg's theorem~\cite{hedberg1998} guarantees that every $\StratL$-type $A$ is a $0$-truncated hSet ($\IsSet(A)$) constructively. Propositional equality on $\StratL$-types therefore carries no higher homotopy information:
+\begin{itemize}
+  \item \textbf{Forward translation $\fwd{-} : \CICL \to \CCTTL$:} Maps $\Prop \mapsto \Om$, proof judgments $t : P$ ($P : \Prop$) $\mapsto \fwd{t} : \El(\fwd{P})$, $\Type_u \mapsto \Type_u$, $\Pi \mapsto \Pi$, $\Sigma \mapsto \mathsf{record}$, algebraic inductives and recursors directly to native $\CCTTL$ \code{data} types and eliminators (with zero $\Coded$ wrappers), and $\Eq_A(a, b)$ to the Boolean decision / strict-prop reflection $\mathsf{eq}_\Om(\fwd{a}, \fwd{b}) : \Om$ (or $\Path_{\fwd{A}}(\fwd{a}, \fwd{b})$ for hSet transport). Classical $\code{em}$ on $\Prop$ translates directly to case-splitting on $p : \Om$ (for propositional connectives) or $\lem_0$ on $\IsProp$ fibers (for first-order quantifiers), avoiding Diaconescu's detour through $\code{Classical.choice}$ and $\Quot$.
+  \item \textbf{Reverse translation $\bwd{-} : \CCTTL \to \CICL$:} Maps $\Om \mapsto \Prop$ (or $\Bool$ with $\El(p) \mapsto (p = \mathsf{ofalse} \to \mathsf{False}) : \Prop$), $\Path_A(a, b) \mapsto \Eq_{\bwd{A}}(\bwd{a}, \bwd{b})$ wrapped at level $u$, $\coe/\hcom$ on $\StratL$-types to $\Eq.\mathsf{rec}$, $\Pi \mapsto \Pi$, records to Lean structures, and algebraic \code{data} types directly to Lean \code{inductive} types (reordering multi-recursive constructor induction hypotheses from AnTT's interleaved order to Lean's grouped order).
+\end{itemize}
+
+\begin{theorem}[Bidirectional Equivalence and Conservativity on Stratum $\StratL$]\label{thm:stratumL}
+For the pure dependent logic fragments $\CICL$ and $\CCTTL$:
+\begin{enumerate}
+  \item[\emph{(1a)}] \textbf{Forward soundness (\code{TransL.fwdL\_sound}, \code{fwdL\_conv\_sound}):}
+  If $\Gamma \vdash_{\CICL} t : A$, then $\fwd{\Gamma} \vdash_{\CCTTL} \fwd{t} : \fwd{A}$; if $\Gamma \vdash_{\CICL} t \equiv u : A$, then $\fwd{\Gamma} \vdash_{\CCTTL} \fwd{t} \equiv \fwd{u} : \fwd{A}$.
+  \item[\emph{(1b)}] \textbf{Reverse soundness (\code{TransL.bwdL\_sound}, \code{bwdL\_conv\_sound}):}
+  If $\Delta \vdash_{\CCTTL} e : B$, then $\bwd{\Delta} \vdash_{\CICL} \bwd{e} : \bwd{B}$; if $\Delta \vdash_{\CCTTL} e \equiv e' : B$, then $\bwd{\Delta} \vdash_{\CICL} \bwd{e} \equiv \bwd{e'} : \bwd{B}$.
+  \item[\emph{(1c)}] \textbf{Logical conservativity (\code{TransL.conservativityL}):}
+  For every closed $\StratL$-proposition $\varphi$ of $\CICL$ and every closed $\StratL$-proposition $\psi$ of $\CCTTL$,
+  \begin{align*}
+    (\exists t,\; \vdash_{\CICL} t : \varphi) &\;\Longleftrightarrow\; (\exists e,\; \vdash_{\CCTTL} e : \fwd{\varphi}), \\
+    (\exists e,\; \vdash_{\CCTTL} e : \psi) &\;\Longleftrightarrow\; (\exists t,\; \vdash_{\CICL} t : \bwd{\psi}).
+  \end{align*}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Parts (1a) and (1b) proceed by structural induction on typing and conversion derivations. Substitution lemmas ($\fwd{t[u/x]} = \fwd{t}[\fwd{u}/x]$ and $\bwd{e[d/x]} = \bwd{e}[\bwd{d}/x]$) hold strictly on de Bruijn syntax. In (1a), $\CICO$'s \textsc{Prop-Irrel} rule is discharged directly by \cref{lem:el-irrel}. In (1b), $\CCTTL$'s \textsc{Eta-Bot} and \textsc{Rec-Eta} rules on $\El(p)$ are discharged by $\CICO$'s \textsc{Prop-Irrel}, while $\coe$/$\hcom$ regularity on $\StratL$-types reduces to $\Eq.\mathsf{rec}$-$\beta$ and UIP in $\Prop$. For (1c), the forward directions follow immediately from (1a)--(1b); the converse directions compose $\bwd{\fwd{\varphi}} \leftrightarrow \varphi$ and $\fwd{\bwd{\psi}} \leftrightarrow \psi$ via mutual inverse roundtrip equivalences on closed $\StratL$-propositions. Every step of Theorem~\ref{thm:stratumL} is mechanized in \code{formal/CicCubical/TransL.lean} with \emph{zero axioms}.
+\end{proof}

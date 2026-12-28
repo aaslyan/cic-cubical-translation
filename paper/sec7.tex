@@ -1,0 +1,116 @@
+\section{Lean~4 Mechanization and Bidirectional Prototype Evaluation}\label{sec:eval}
+
+We validate our metatheory along two independent axes: (1)~a standalone Lean~4 mechanization of the core calculi, translations, counterexamples, $\eps$-elimination, reverse hSet translation, and model structural lemmas (\cref{sec:mech}); and (2)~an end-to-end bidirectional prototype translator rechecked by both Lean~4 and AnTT's dual-kernel verifier (\cref{sec:proto}).
+
+\subsection{Lean~4 Mechanization Audit (\code{formal/CicCubical/})}\label{sec:mech}
+
+All formal proofs reside in \code{formal/CicCubical/} using Lean~4 (\code{v4.26.0}) with \textbf{zero external dependencies} (zero Mathlib), \textbf{zero \code{sorry}}, \textbf{zero \code{admit}}, \textbf{zero extra \code{axiom}}, and \textbf{zero \code{native\_decide}}. \Cref{tab:mechanization} lists all $10$ modules totaling $16{,}320$ lines of Lean~4 code, together with the exact kernel-checked \code{\#print axioms} footprint of every headline theorem verified by \code{formal/CicCubical/AxiomCheck.lean}.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}lr>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+\textbf{Module (\tcode{CicCubical/})} & \textbf{LOC} & \textbf{Key Mechanized Theorems} & \textbf{Lean~4 \tcode{\#print axioms}} \\
+\midrule
+\tcode{CicL.lean} & 1,469 & $\CICL$ syntax, typing, conversion, weakening/subst. & none ($0$ axioms) \\
+\tcode{CcttL.lean} & 1,302 & $\CCTTL$ syntax, $\etabot$, \tcode{el\_proof\_irrel} (Lem.~\ref{lem:el-irrel}) & none ($0$ axioms) \\
+\tcode{TransL.lean} & 1,524 & \tcode{fwdL\_sound}, \tcode{bwdL\_sound}, \tcode{conservativityL} (Thm.~\ref{thm:stratumL}) & none ($0$ axioms) \\
+\midrule
+\tcode{IterSet.lean} & 340 & \tcode{V.ext}, \tcode{U\_empty\_ext}, \tcode{eps\_exists\_from\_ac} & \tcode{propext, Quot.sound} (+\tcode{choice} for \tcode{eps\_exists}) \\
+\tcode{TransS.lean} & 2,308 & \tcode{el\_proof\_irrel}, \tcode{fwdS\_sound}, \tcode{fwdS\_cast\_sound} (Thm.~\ref{thm:fwdS}) & none ($0$ axioms) \\
+\tcode{NonConservativity.lean} & 2,291 & \tcode{ccttS\_proves\_\allowbreak empty1\_eq\_empty2}; \tcode{cicS\_not\_*} (Thm.~\ref{thm:noncons}) & \tcode{[]} (syntactic); \tcode{propext, choice, Quot.sound} (models) \\
+\tcode{EpsElim.lean} & 3,042 & \tcode{eps\_elim} (Thm.~\ref{thm:eps-elim}); \tcode{eps\_elim\_sharp} (Thm.~\ref{thm:eps-sharp}) & \tcode{propext} (4a); \tcode{propext, choice, Quot.sound} (4b) \\
+\midrule
+\tcode{ModelCore.lean} & 886 & \tcode{presheaf\_lem\_\allowbreak obstruction}, \tcode{el\_strict\_irrel}, \tcode{kan\_hprop\_\allowbreak dec\_splitting}, \tcode{hset\_ac}, \tcode{bz\_loop\_ne\_refl} (Thm.~\ref{thm:consistency} core) & \tcode{propext, Classical.choice, Quot.sound} \\
+\tcode{ReverseHSet.lean} & 3,071 & \tcode{cicS\_uip} (0 ax); \tcode{bwdHSet\_sound} (Thm.~\ref{thm:bwdHSet}); \tcode{conservativityS\_\allowbreak typeEqFree} (Thm.~\ref{thm:cons-typeEqFree}); \tcode{homotopy\_\allowbreak obstruction} (Thm.~\ref{thm:homotopy-obstr}) & \tcode{propext, Quot.sound} (6a); \tcode{propext, choice, Quot.sound} (3b, 6b) \\
+\tcode{AxiomCheck.lean} & 87 & Kernel \tcode{\#print axioms} gate for all 45 headline theorems & 0 \tcode{sorry}, standard axioms only \\
+\midrule
+\textbf{Total} & \textbf{16,320} & \textbf{All 6 headline theorems (syntactic + model core)} & \textbf{0 extra axioms, 0 \tcode{sorry}} \\
+\bottomrule
+\end{tabularx}
+\caption{Complete Lean~4 mechanization inventory and verified \code{\#print axioms} audit (\code{formal/CicCubical/AxiomCheck.lean}, Lean~4 \code{v4.26.0}, zero Mathlib). Pure Stratum~$\StratL$ and forward Stratum~$\StratS$ syntactic proofs depend on \emph{zero axioms}.}
+\label{tab:mechanization}
+\end{table}
+
+\paragraph{Honest Scope of the Mechanized Core vs.\ Pen-and-Paper Semantics.}
+Our Lean~4 mechanization formalizes explicit de Bruijn core calculi capturing all essential features of $\CICO$ and $\CCTTO$ ($\Prop$/$\Om$/$\El$, $\etabot$, $\Pi$, records, $\Bool$/$\Nat$/$\EmptyOne$/$\EmptyTwo$, $\Eq$/$\Path$/$\coe$/$\hcom$, $\Quot$, $\Trunc{-}$, $\Coded$/$\Vset$, $\lem$, $\ac$, $\eps$, and schematic universe levels), rather than re-formalizing Lean~4's full surface elaborator or the entire Cisinski model category library. Specifically, the full Grothendieck-universe Quillen equivalence $\cSetKan \simeq_Q \sSet_{\mathrm{KQ}}$ and Hofmann--Streicher univalent universe construction of Theorem~\ref{thm:consistency} are proved pen-and-paper in \cref{sec:consistency}, while \code{ModelCore.lean} mechanizes the Cartesian cube category $\cube$, the presheaf obstruction to $\lem$, strict initiality and $\etabot$ of $\emptyset$, Cartesian cube contraction (\cref{lem:cube-contr}), classical $\Dec$-splitting of Kan hProps, $\ac$ on discrete hSets, and the non-degenerate $1$-type $\mathbf{B}\mathbb{Z}$ with $\loopcon \neq \refl$.
+
+\subsection{Prototype Bidirectional Translator and Benchmarks (\code{tool/})}\label{sec:proto}
+
+To test our three-stratum design on real proof-assistant kernels, we built two standalone tools in \code{tool/}:
+\begin{enumerate}
+  \item \textbf{\code{tool/lean2antt\_strat.py} (Stratified Forward Translator, Lean~4 $\to$ AnTT):} Invokes Lean~4's kernel (\code{CoreM} + \code{Lean.collectAxioms}) to classify every declaration into $\StratL_{\mathrm{pure}}$, $\StratL_{\mathrm{cl}}$, $\StratS_{\mathrm{quot}}$, or $\StratS_{\mathrm{choice}}$, and compiles directly to self-contained AnTT \code{.core.antt} files targeting Stratum~$\StratL$ directly (\textbf{zero $\Coded$, zero $\eps$}).
+  \item \textbf{\code{tool/antt2lean.py} (Reverse hSet Translator, AnTT $\to$ Lean~4):} Decodes AnTT's self-delimiting binary export format (\code{antt stored items 2}, tags \code{0..54}), verifies \emph{every} item's SHA-256 digest prior to decoding, enforces the \textbf{Theorem~\ref{thm:homotopy-obstr} Stratum~$\StratH$ gate} (rejecting higher \code{PathCon} constructors and univalent \code{V}, \code{VIn}, \code{VProj}, \code{Box}, \code{Cap} terms with exit code~2), and emits standalone Lean~4 files checked by Lean~4's kernel with zero \code{sorry}.
+\end{enumerate}
+
+We evaluate both directions on five self-contained, zero-Mathlib public benchmarks in \code{tool/\allowbreak benchmarks/}---(1)~propositional and first-order classical logic (De Morgan, Peirce's law, Drinker's paradox), (2)~Peano and signed-integer arithmetic, (3)~polymorphic lists and binary trees (with multi-recursive constructor induction), (4)~quotient constructions ($\mathbb{Z} \cong (\mathbb{N}\times\mathbb{N})/\sim$ and $\mathbb{Z}/2\mathbb{Z}$), and (5)~finite-set pigeonhole and classical choice witnesses---plus AnTT's own compiled standard library (\code{std.export}: $6{,}455$ items, $5.75$\,MB, $12{,}850$ SHA-256 digests). All forward outputs were independently verified on \code{x86\_64} Linux via \code{antt check --no-cache} and \code{antt-core --kernel both} (checking both the \code{new} and \code{proved} kernels with zero native extensions enabled).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrllrcrrr@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Lean} & \textbf{Classified} & \textbf{AnTT Items} & \textbf{AnTT Axioms} & \textbf{$\Coded$/$\eps$} & \textbf{\code{antt}} & \textbf{\code{antt-core}} & \textbf{Export} \\
+ & \textbf{Decls} & \textbf{Strata} & \textbf{(def/data/rec)} & \textbf{(allowlisted)} & & \textbf{\code{check}} & \textbf{\code{both}} & \textbf{Size} \\
+\midrule
+\code{Bench1\_ClassicalLogic} & 6 & $\StratL_{\mathrm{pure}}, \StratL_{\mathrm{cl}}$ & 57 (50/4/3) & \code{L.lem} only & \textbf{0 / 0} & 9.7\,ms & 24.0\,ms & 32.9\,KB \\
+\code{Bench2\_PeanoInt} & 15 & $\StratL_{\mathrm{pure}}$ & 42 (37/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 9.6\,ms & 40.8\,ms & 34.9\,KB \\
+\code{Bench3\_ListTree} & 20 & $\StratL_{\mathrm{pure}}$ & 57 (52/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 11.7\,ms & 40.5\,ms & 51.4\,KB \\
+\code{Bench4\_Quotients} & 35 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{quot}}$ & 91 (84/5/2) & \textbf{none} (0-HIT) & \textbf{0 / 0} & 14.0\,ms & 42.6\,ms & 70.4\,KB \\
+\code{Bench5\_PigeonholeChoice} & 4 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{choice}}$ & 19 (15/4/0) & \code{S.ac} only & \textbf{0 / 0} & 8.5\,ms & 37.7\,ms & 19.6\,KB \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Stratified forward translation (\code{tool/lean2antt\_strat.py}) verified by \code{antt check --no-cache} and \code{antt-core --kernel both} (both \code{new} and \code{proved} kernels, zero native extensions, exact named axiom allowlisting). All 5/5 benchmarks pass with \emph{zero} $\Coded$ and \emph{zero} $\eps$.}
+\label{tab:forward}
+\end{table}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrrrrl@{}}
+\toprule
+\textbf{Reverse Target} & \textbf{Mode} & \textbf{SHA-256} & \textbf{Closure} & \textbf{Emitted} & \textbf{Decode} & \textbf{Lean~4} & \textbf{Verdict / Lean Axioms} \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Full roundtrips (\code{Lean 4 -> AnTT -> antt-core both -> antt-export -> Lean 4})}} \\
+\code{Bench1\_ClassicalLogic} & hSet-HIT & 121 & 57 & 44 & 2.3\,ms & 0.33\,s & \textbf{OK} (8/11 0-ax; 3/11 classical) \\
+\code{Bench2\_PeanoInt} & strict $\StratL$ & 93 & 42 & 42 & 1.8\,ms & 0.31\,s & \textbf{OK} (\textbf{28/28 zero axioms}) \\
+\code{Bench3\_ListTree} & strict $\StratL$ & 123 & 57 & 57 & 2.2\,ms & 0.39\,s & \textbf{OK} (\textbf{44/44 zero axioms}) \\
+\code{Bench4\_Quotients} & hSet-HIT & 189 & 91 & 73 & 3.4\,ms & 0.41\,s & \textbf{OK} (43/59 0-ax; 16/59 \code{choice,Quot}) \\
+\code{Bench5\_PigeonholeChoice} & hSet-HIT & 48 & 19 & 15 & 1.1\,ms & 0.29\,s & \textbf{OK} (2/5 0-ax; 3/5 \code{choice}) \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Native AnTT \code{std} library hSet slices (\code{std.export}: 6,455 items, 5.75\,MB)}} \\
+\code{std.Bool} (15 defs/laws) & strict $\StratL$ & 12,850 & 30 & 16 & 489.8\,ms & 0.22\,s & \textbf{OK} (\textbf{15/15 zero axioms}) \\
+\code{std.Nat} (18 arith.\ thms) & strict $\StratL$ & 12,850 & 57 & 29 & 481.9\,ms & 0.23\,s & \textbf{OK} (\textbf{28/28 zero axioms}) \\
+\code{std.List} (poly.\ defs + laws) & strict $\StratL$ & 12,850 & 23 & 16 & 633.4\,ms & 0.27\,s & \textbf{OK} (\textbf{13/13 zero axioms}) \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Theorem~\ref{thm:homotopy-obstr} Stratum $\StratH$ rejection gate (exit code 2)}} \\
+\code{std.Circle} ($S^1$, $\pi_1(S^1)$) & hSet-HIT & 12,850 & 280 & --- & 479.4\,ms & --- & \textbf{REJECTED}: 29 items (\code{loop}, \code{V}) \\
+\code{std.Univalence} (\code{ua}) & hSet-HIT & 12,850 & 160 & --- & 484.3\,ms & --- & \textbf{REJECTED}: 7 items (\code{V}/\code{VIn}/\code{VProj}) \\
+\code{Bench4\_Quotients} & strict $\StratL$ & 189 & 91 & --- & 3.4\,ms & --- & \textbf{REJECTED}: 6 items (0-HIT \code{Quot}) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Reverse hSet translation and roundtrip verification (\code{tool/antt2lean.py}). All 5/5 benchmark roundtrips and 3/3 native AnTT \code{std} hSet slices pass Lean~4's kernel with zero \code{sorry}; native Stratum~$\StratH$ modules (\code{std.Circle}, \code{std.Univalence}) are cleanly rejected.}
+\label{tab:reverse}
+\end{table}
+
+\paragraph{Key Empirical Findings (\cref{tab:forward,tab:reverse}).}
+\begin{enumerate}
+  \item \textbf{Diaconescu de-escalation (\code{Bench1\_ClassicalLogic}):} In Lean~4, \code{Classical.em} transitively depends on \code{[Classical.choice, propext, Quot.sound]} via Diaconescu's theorem~\cite{diaconescu1975}. Our stratified classifier recognizes that \code{Bench1} uses only \code{Classical.em} (no direct \code{Quot} or \code{Classical.choice}) and emits Stratum~$\StratL_{\mathrm{cl}}$ over $\Om$/$\El$ + \code{L.lem} alone---zero set theory, zero \code{ac}, zero \code{Quot}, verified by \code{antt-core --kernel both --allow-axioms L.lem}. Moreover, upon reverse translation, Peirce's law over Boolean $\Om$ requires \emph{zero axioms} in Lean~4!
+  \item \textbf{Axiom-free $0$-truncated HIT quotients (\code{Bench4\_Quotients}):} Lean's $\Quot$ ($\mathbb{Z}$ and $\mathbb{Z}/2\mathbb{Z}$) translates to AnTT's hub-and-spoke $0$-truncated HIT \code{S.Quot} passing \code{antt-core --kernel both} with \emph{zero axioms}, and roundtrips cleanly back to Lean~4's native \code{Quot}.
+  \item \textbf{Zero-axiom native AnTT $\to$ Lean~4 transport:} Three native hSet slices of AnTT's \code{std} library---including universe-polymorphic \code{List.\{u\}}, \code{foldr.\{u,k\}}, \code{map.\{u,k\}}, \code{append-nil}, and \code{append\_assoc}---reverse-translate directly from \code{std.export} into standalone Lean~4 files accepted by Lean~4's kernel with \textbf{zero axioms} and \textbf{zero \code{sorry}}.
+  \item \textbf{Empirical Theorem~\ref{thm:homotopy-obstr} gate:} Even with \code{--allow-hset-hits} enabled (permitting $0$-truncated \code{Trunc}/\code{Quot}), \code{std.Circle} ($29$ offending items: \code{std.Circle.loop}, \code{std.Univalence.ua}) and \code{std.Univalence} ($7$ offending items: \code{V}, \code{VIn}, \code{VProj}) are cleanly rejected before Lean code emission. Notably, selecting all of \code{std.Bool} in strict mode even caught a single lemma inside \code{std.Bool} invoking \code{std.Univalence.ua}!
+\end{enumerate}
+
+\paragraph{Honest Prototype Limitations.}
+Our prototype is a research validation tool rather than a full Mathlib translator: \code{lean2antt\_strat.py} deliberately omits $\Coded$/$\Vset_\ell$ wrappers (so arbitrary universe-polymorphic $\Type_u$ quantification or \code{Acc.rec} well-founded recursion requires the full Theorem~\ref{thm:fwdS} layer), and \code{antt2lean.py} currently handles non-dependent \code{Path} (\code{Ext}), $1$-dimensional \code{Coe}/\code{HCom}, algebraic \code{data} types (including multi-recursive IH reordering), records, $\Om$/$\El$, \code{Trunc}, and \code{Quot}, while leaving dependent \code{PathP}, explicit interval-indexed helpers (\code{IType}), and arbitrary user-defined $0$-truncated HITs to future engineering.

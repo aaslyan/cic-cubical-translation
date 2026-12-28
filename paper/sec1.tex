@@ -1,0 +1,91 @@
+\section{Introduction}\label{sec:intro}
+
+Proof assistants are built on incompatible foundational theories, creating a persistent barrier to cross-verification and proof reuse. A striking recent instance is the translation between Lean~4~\cite{demoura2021lean4,carneiro2019lean}---an implementation of the Calculus of Inductive Constructions ($\CICO$) featuring an impredicative, definitionally proof-irrelevant universe $\Prop$, extensional quotients ($\Quot$), and global Hilbert choice ($\code{Classical.choice}$)---and AnTT~\cite{anthropic2026antt}---an implementation of predicative Cartesian Cubical Type Theory ($\CCTTO$)~\cite{abcfhl2021,sterling2021thesis} equipped with strict $\eta$-equality at the empty type ($\etabot$), univalent $V$-types, higher inductive types (HITs), and opt-in classical axioms ($\lem$ for propositions and $\ac$ for sets). Empirical work accompanying AnTT~\cite{anthropic2026antt} translated $230{,}940$ theorems from Lean's Mathlib library into AnTT and rechecked them independently in AnTT's kernel, demonstrating that cross-foundation proof auditing at library scale is feasible.
+
+Despite that empirical milestone, four fundamental metatheoretic questions were explicitly left open:
+\begin{enumerate}
+  \item \textbf{Soundness and conservativity:} Is the Lean~4 $\to$ AnTT encoding via Boolean propositions ($\Om$/$\El$) and Aczel iterative-set codes ($\Coded$) formally sound, and does it prove statements that Lean~4 itself cannot prove?
+  \item \textbf{Choice elimination:} The empirical translation relies on a universe-polymorphic global choice constant $\eps_\ell : \prod_{\alpha} \Coded(\alpha) \to \Trunc{\alpha} \to \alpha$, informally justified by proving $\Trunc{\Eps_\ell}$ from $\ac + \lem$. When is $\eps$ actually eliminable, and when does elimination fail?
+  \item \textbf{Relative consistency:} Constructive presheaf models of cubical type theory refute excluded middle ($\lem$). Does a consistent model of $\CCTTO + \etabot + \lem + \ac$ (alongside univalent $V$-types and HITs) even exist?
+  \item \textbf{Bidirectionality:} Translation currently runs strictly from Lean~4 to AnTT. What is the exact largest fragment of $\CCTTO$ that translates soundly \emph{back} into Lean~4, and why does the remainder resist translation?
+\end{enumerate}
+
+\paragraph{Core Thesis: Three Strata ($\StratL / \StratS / \StratH$).}
+All four questions share a single conceptual root: \emph{Lean~4 conflates logic and set theory, whereas Cartesian Cubical Type Theory separates logic, set theory, and homotopy}. Because Lean~4 places propositional equality $\Eq$ inside proof-irrelevant $\Prop$, uniqueness of identity proofs (UIP / Axiom~K) holds uniformly for every type $\alpha : \Type_u$. Every Lean~4 type therefore behaves implicitly as a $0$-truncated set (hSet) with respect to $\Eq$, while impredicative $\Prop$ mixes pure first-order logic with set-theoretic constructions (notably Diaconescu's theorem~\cite{diaconescu1975}, through which $\code{Classical.em}$ inherits $\code{Classical.choice}$ and $\code{Quot.sound}$). Conversely, $\CCTTO$ distinguishes three genuinely different layers (\cref{fig:strata}):
+\begin{itemize}
+  \item \textbf{Stratum $\StratL$ (Pure Dependent Logic):} $\Pi$-types, records/$\Sigma$-types, algebraic/W-types (which are provably hSets via Hedberg's theorem~\cite{hedberg1998} when equality is decidable), and strict propositions ($\Prop \leftrightarrow \Om/\El$). On $\StratL$, the two systems are \emph{bidirectionally equivalent and conservative}, requiring neither iterative sets ($\Coded$), nor $\ac$, nor $\eps$.
+  \item \textbf{Stratum $\StratS$ (Classical Set Theory):} arbitrary sets ($\IsSet$ / Aczel iterative sets $\Vset_\ell$ and $\Coded$), quotients ($\Quot \leftrightarrow$ $0$-truncated HITs), and set choice ($\code{Classical.choice}$ / $\eps$ vs.\ $\ac$). Here forward translation is \emph{sound}, \emph{strictly non-conservative on type equality}, \emph{conservative on type-equality-free statements}, and $\eps$ is \emph{eliminable} over $\ac + \lem$ under an explicit sharp side condition.
+  \item \textbf{Stratum $\StratH$ (Higher Homotopy Types):} non-hSet HITs (such as the circle $S^1$) and univalent universes ($V$-types). Stratum $\StratH$ is strictly cubical-only relative to Lean's native $\Eq$, while the entire $(\StratL + \StratSh)$ sub-fragment translates soundly back from $\CCTTO$ to $\CICO$.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=4pt, text width=5.7cm, minimum height=1.55cm, align=center, inner sep=6pt, line width=0.85pt},
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.95pt},
+  biarr/.style={{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}, line width=1.05pt},
+  lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=2pt}
+]
+  % Left column: CIC (Lean 4)
+  \node[font=\bfseries\normalsize] (hdrL) at (-6.0, 5.85) {Lean~4 ($\CICO$)};
+  \node[box, draw=neutralbd, fill=neutralbg, dashed] (cicH) at (-6.0, 4.45)
+    {\textbf{No native Stratum $\StratH$}\\[2pt]
+     {\scriptsize $\Eq : \alpha \to \alpha \to \Prop$ forces UIP on all $\Type_u$}};
+  \node[box, draw=stratumSbd, fill=stratumSbg] (cicS) at (-6.0, 2.25)
+    {\textbf{Stratum $\StratS$: Classical Set Theory}\\[2pt]
+     {\scriptsize Implicit hSets ($\Type_u$), $\code{propext}$, $\Quot$, $\code{Classical.choice}$}};
+  \node[box, draw=stratumLbd, fill=stratumLbg] (cicL) at (-6.0, 0.05)
+    {\textbf{Stratum $\StratL$: Pure Dependent Logic}\\[2pt]
+     {\scriptsize $\Pi$, $\Sigma$, algebraic types, strict $\Prop$, $\Eq$, ($\code{em}$)}};
+
+  % Right column: CCTT (AnTT)
+  \node[font=\bfseries\normalsize] (hdrR) at (6.0, 5.85) {AnTT ($\CCTTO + \etabot + \lem + \ac$)};
+  \node[box, draw=stratumHbd, fill=stratumHbg] (ccttH) at (6.0, 4.45)
+    {\textbf{Stratum $\StratH$: Higher Homotopy Types}\\[2pt]
+     {\scriptsize $S^1$ ($\loopcon \neq \refl$), higher HITs, univalent $V$-types ($\neg\mathrm{UIP}$)}};
+  \node[box, draw=stratumSbd, fill=stratumSbg] (ccttS) at (6.0, 2.25)
+    {\textbf{Stratum $\StratS$: Set Subuniverse ($\StratSh$)}\\[2pt]
+     {\scriptsize $\IsSet$ / $\Coded(\alpha) \hookrightarrow \Vset_\ell$, $0$-HIT $\Quot$, $\ac$, $\eps$ (eliminable)}};
+  \node[box, draw=stratumLbd, fill=stratumLbg] (ccttL) at (6.0, 0.05)
+    {\textbf{Stratum $\StratL$: Pure Dependent Logic}\\[2pt]
+     {\scriptsize $\Pi$, records, algebraic hSets, $\Om$/$\El$ (strict irrel.\ via $\etabot$)}};
+
+  % Horizontal arrows in the generous center corridor (compact 2-line labels)
+  \draw[arr, stratumHbd, dashed] (ccttH.west) -- node[lbl, text=stratumHbd]
+    {\textbf{Thm.~6b}: impossible\\[-1pt]preserving $\Path \mapsto \Eq$} (cicH.east);
+
+  \draw[arr, stratumSbd] ([yshift=15pt]cicS.east) -- node[lbl, above=2pt, text=stratumSbd]
+    {\textbf{Thm.~2}: sound ($\Coded+\eps$)\\[-1pt]\textbf{Thm.~3a}: $\Ucod$-non-conserv.} ([yshift=15pt]ccttS.west);
+  \draw[arr, stratumSbd] ([yshift=-15pt]ccttS.west) -- node[lbl, below=2pt, text=stratumSbd]
+    {\textbf{Thm.~6a}: reverse $\StratSh$\\[-1pt]\textbf{Thm.~3b}: type-eq-free conserv.} ([yshift=-15pt]cicS.east);
+
+  \draw[biarr, stratumLbd] (cicL.east) -- node[lbl, text=stratumLbd]
+    {\textbf{Thm.~1}: bidirectional equivalence\\[-1pt]\& conservativity ($0$ $\Coded$, $0$ $\eps$)} (ccttL.west);
+
+  % Vertical inclusion arrows
+  \draw[arr, neutralbd] (ccttL.north) -- (ccttS.south);
+  \draw[arr, neutralbd] (ccttS.north) -- (ccttH.south);
+  \draw[arr, neutralbd] (cicL.north) -- (cicS.south);
+
+  % Bottom consistency banner
+  \node[draw=neutralbd, rounded corners=3pt, fill=neutralbg, inner sep=5pt, font=\scriptsize] at (0, -1.3)
+    {\textbf{Thm.~4a/4b}: $\eps$ conservative over $\ac+\lem$ (sharp) \quad$\bullet$\quad
+     \textbf{Thm.~5}: $\Con(\ZFC + \{\mathcal{U}_n\}) \Rightarrow \Con(\CCTTO + \etabot + \lem + \ac + \eps)$ with $\pi_1(S^1) \cong \mathbb{Z}$};
+\end{tikzpicture}%
+}
+\caption{The three-stratum architecture ($\StratL / \StratS / \StratH$) governing proof translation between Lean~4 ($\CICO$) and Cartesian Cubical Type Theory ($\CCTTO$). Separating logic, set theory, and homotopy pinpoints exact bidirectional equivalences, non-conservativity witnesses, $\eps$-elimination boundaries, and homotopy obstructions.}
+\label{fig:strata}
+\end{figure}
+
+\paragraph{Contributions and Attribution.}
+We maintain a strict separation between our three layers of evidence:
+\begin{enumerate}
+  \item \textbf{Mechanized Lean~4 metatheory (\code{formal/CicCubical/}, $16{,}320$ LOC, zero Mathlib, zero \code{sorry}, standard axioms only):} We formalize explicit de Bruijn syntax, typing/conversion judgments, translations, counterexamples, and proofs for Theorems~1, 2, 3a, 3b, 4a, 4b, 6a, and 6b, together with the critical structural core of Theorem~5 (\code{ModelCore.lean}). Every pure Stratum~$\StratL$ theorem and syntactic soundness theorem uses \emph{zero axioms}; semantic and classical theorems use only Lean~4's standard axioms (\code{propext}, \code{Classical.choice}, \code{Quot.sound}).
+  \item \textbf{Pen-and-paper $\ZFC$ semantics (\cref{sec:consistency}):} We give a complete classical Cisinski/Kan cubical-set consistency proof of $\CCTTO + \etabot + \lem + \ac + \eps$ in $\ZFC$ with Grothendieck universes $\{\mathcal{U}_n\}_{n \in \omega}$ (Theorem~5), identifying the exact presheaf obstruction to $\lem$ and proving that trivial-fibration lifting validates $\lem$ and $\ac$ without degenerating higher homotopy types.
+  \item \textbf{Empirical bidirectional prototype (\code{tool/}, \cref{sec:eval}):} We implement a stratified Lean~4 $\to$ AnTT compiler (\code{lean2antt\_strat.py}) and a SHA-256-verifying AnTT binary export $\to$ Lean~4 reverse translator (\code{antt2lean.py}) enforcing the Theorem~6b Stratum~$\StratH$ gate. Across five public logic/mathematics benchmarks (peano/integer arithmetic, lists/trees, quotients, pigeonhole/choice), forward translation uses \emph{zero} $\Coded$ and \emph{zero} $\eps$, passes AnTT's dual-kernel checker (\code{antt-core --kernel both}), and roundtrips back into Lean~4 with zero \code{sorry}. Furthermore, native hSet slices of AnTT's own \code{std} library (\code{Bool}, \code{Nat}, \code{List}) reverse-translate into zero-axiom Lean~4, while \code{std.Circle} and \code{std.Univalence} are cleanly rejected.
+\end{enumerate}
+
+\paragraph{Outline.}
+\Cref{sec:calculi} defines the core calculi $\CICO$ and $\CCTTO$ and catalogs their foundational mismatches. \Cref{sec:stratumL} proves bidirectional equivalence on Stratum~$\StratL$ (Theorem~1). \Cref{sec:stratumS} develops Stratum~$\StratS$, proving forward soundness (Theorem~2), non-conservativity on type equality and conservativity off it (Theorems~3a and~3b), and sharp $\eps$-elimination (Theorems~4a and~4b). \Cref{sec:consistency} constructs the classical Kan cubical-set model $\cSetKan$ (Theorem~5). \Cref{sec:stratumH} proves reverse hSet soundness (Theorem~6a) and the homotopy obstruction (Theorem~6b). \Cref{sec:eval} presents our Lean~4 mechanization audit and prototype roundtrip benchmarks, and \cref{sec:related} situates our results in the literature.

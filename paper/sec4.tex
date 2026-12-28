@@ -1,0 +1,157 @@
+\section{Stratum \texorpdfstring{$\StratS$}{S}: Set Theory, Non-Conservativity, and \texorpdfstring{$\eps$}{eps}-Elimination}\label{sec:stratumS}
+
+Moving beyond algebraic $\StratL$-types to full $\CICS$ introduces three set-theoretic constructs: impredicative $\Prop$ with $\code{propext}$, extensional quotients ($\Quot$), and global choice ($\code{Classical.choice}$) over arbitrary $\Type_u$. Because $\Type_\ell$ in $\CCTTO$ contains non-sets (Stratum~$\StratH$), a uniform forward translation of $\Type_u$ must restrict to a universe of $0$-truncated sets. Following Aczel's iterative-set interpretation~\cite{aczel1978} and AnTT's \code{coded} layer~\cite{anthropic2026antt}, we model this set subuniverse explicitly and analyze its exact soundness, conservativity, and choice-elimination properties.
+
+\subsection{Aczel Iterative Sets (\texorpdfstring{$\Vset_\ell$}{V\_l}) and the Coded Universe (\texorpdfstring{$\Ucod_\ell$}{U\_l})}
+
+At each universe level $\ell$, define the Aczel iterative-set hierarchy $\Vset_\ell : \Type_{\ell+1}$ as a $0$-truncated higher inductive type of well-founded trees modulo bisimulation (extensionality $\forall x, y : \Vset_\ell,\, (\forall z,\, z \in x \leftrightarrow z \in y) \to \Path_{\Vset_\ell}(x, y)$, mechanized in \code{IterSet.V.ext}). A type $\alpha : \Type_\ell$ is \emph{coded} if it injects into $\Vset_\ell$:
+\[
+  \Coded_\ell(\alpha) \;:=\; \sum_{(f : \alpha \to \Vset_\ell)} \mathsf{IsInj}(f), \qquad
+  \Ucod_\ell \;:=\; \sum_{(\alpha : \Type_\ell)} \Coded_\ell(\alpha).
+\]
+Since $\Vset_\ell$ is an hSet, every coded type $\alpha$ is automatically an hSet ($\IsSet(\alpha)$), and $\Ucod_\ell$ is closed under $\Om$, $\Pi$, $\Sigma$, algebraic inductives, and $0$-truncated quotients. Propositional extensionality ($\code{propext}$) holds directly on $\Om = \Bool$ by Boolean extensionality. Global choice on coded types is encapsulated by the universe-polymorphic signature:
+\[
+  \Eps_\ell \;:=\; \Pi (\alpha : \Type_\ell).\, \Coded_\ell(\alpha) \to \Trunc{\alpha} \to \alpha, \qquad
+  \eps_\ell : \Eps_\ell.
+\]
+Crucially, because every coded type injects into the single hSet $\Vset_\ell$, set-level $\ac$ together with $\lem$ proves the \emph{truncated} existence of a uniform choice function at each fixed level $\ell$:
+\[
+  \mathsf{eps\_exists}_\ell \;:\; \Trunc{\Eps_\ell}
+\]
+(mechanized in \code{IterSet.eps\_exists\_from\_ac} by choosing a representative for each inhabited subset of $\Vset_\ell$ via $\ac$ and pulling back along the injection $f : \alpha \hookrightarrow \Vset_\ell$).
+
+\subsection{Forward Soundness and Path-Cast Characterization (Theorem~2)}
+
+Extending $\fwd{-}$ from $\StratL$ to $\CICS$ yields $\fwds{-} : \CICS \to \CCTTS[\eps]$, sending each $\alpha : \Type_u$ to a pair $(\alpha_{\mathrm{ty}}, c_\alpha) : \Ucod_u$, $\Prop \mapsto \Om$, $\Quot\, A\, R$ to a $0$-truncated HIT quotient equipped with its equivalence-class code in $\Vset_u$, and $\code{Classical.choice}$ to $\eps_u$.
+
+A key kernel subtlety arises on \emph{conversion}: while $\CICO$ enjoys definitional $\iota$-reduction for $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, and $\Quot.\mathsf{lift}$, cubical encodings via $\coe$/$\hcom$ on open paths or HIT recursors reduce only up to a \emph{propositional path} $\Path$ in $\CCTTS$. We separate definitional conversion ($\equiv_{\mathrm{def}}$) from path-valued conversion ($\equiv_{\mathrm{path}}$) and insert explicit path transports ($\coe$ / $\mathsf{cast}$) along non-definitional conversion steps.
+
+\begin{theorem}[Forward Soundness on Stratum $\StratS$]\label{thm:fwdS}
+For every derivation in $\CICS$ (mechanized in \code{TransS.fwdS\_sound} and \code{fwdS\_cast\_sound}):
+\begin{enumerate}
+  \item If $\Gamma \vdash_{\CICS} t : A$, then $\fwds{\Gamma} \vdash_{\CCTTS[\eps]} \fwds{t} : \fwds{A}$.
+  \item Every definitional $\beta\eta\iota$-conversion step of $\CICS$ (including \rulelbl{Prop-Irrel}, via \code{CcttS.el\_proof\_irrel}) translates to a definitional conversion in $\CCTTS[\eps]$ (\code{fwdS\_\allowbreak defConv\_sound}).
+  \item Every non-definitional conversion step (open $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, propositional $\Quot.\mathsf{lift}$-$\beta$) translates to an inhabited $\Path$ witness (\code{fwdS\_pathConv\_sound}), and inserting explicit path-transport casts along any conversion trace preserves typing (\code{fwdS\_cast\_sound}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{The Exact Conservativity Boundary (Theorems~3a and~3b)}
+
+Does $\fwds{-}$ preserve \emph{unprovability} as well as provability? The answer splits sharply along whether a statement compares types for equality in $\Type_u$.
+
+\begin{theorem}[Non-Conservativity on Type Equality]\label{thm:noncons}
+Let $\EmptyOne, \EmptyTwo : \Type_0$ be two distinct empty inductive types in $\CICS$ (mechanized in \code{NonConservativity.nonConservativity\_empty\_types}).
+\begin{enumerate}
+  \item \textbf{Independence in $\CICS$:} Neither $\EmptyOne =_{\Type_0} \EmptyTwo$ nor $\EmptyOne \neq_{\Type_0} \EmptyTwo$ is provable in $\CICS$:
+  \[
+    \CICS \nvdash \Eq_{\Type_0}(\EmptyOne, \EmptyTwo)
+    \qquad\text{and}\qquad
+    \CICS \nvdash \neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo).
+  \]
+  \item \textbf{Collapse in $\CCTTS$:} In the coded iterative-set universe $\Ucod_0$, the translations of $\EmptyOne$ and $\EmptyTwo$ are provably equal:
+  \[
+    \CCTTO + \etabot + \lem + \ac \;\vdash\; \Path_{\Ucod_0}\!\big(\fwds{\EmptyOne},\, \fwds{\EmptyTwo}\big).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For (2), both $\EmptyOne$ and $\EmptyTwo$ inject vacuously into the empty iterative set $\emptyset \in \Vset_0$; by univalence/extensionality on coded hSets, two empty coded types with identical empty image in $\Vset_0$ are path-equal in $\Ucod_0$ (\code{IterSet.U\_empty\_ext}; \code{ccttS\_proves\_empty1\_eq\_empty2}). For (1), we construct two explicit small set-theoretic models of $\CICS$ (\code{NonConservativity.lean}):
+\begin{itemize}
+  \item a \emph{tagged-code model} where $\EmptyOne$ and $\EmptyTwo$ denote distinct syntactic codes $\mathsf{tag}_1 \neq \mathsf{tag}_2$ in the interpretation of $\Type_0$ (both having empty extension), refuting $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$;
+  \item a \emph{collapsed-code model} identifying all empty types to a single code $\mathsf{emptyCode}$, validating $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$ and thereby refuting $\neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$.
+\end{itemize}
+Because $\CCTTS$ proves a sentence independent of $\CICS$, the coded forward translation is strictly non-conservative on $\Type_u$-equality.
+\end{proof}
+
+Analogous collapses occur for isomorphic coded product/record types (e.g., $\code{Prod}$ vs.\ $\code{PProd}$) whenever their underlying set representations in $\Vset_u$ coincide. Conversely, once type equalities at $\Type_u$ are excluded, conservativity is restored:
+
+\begin{theorem}[Conservativity on Type-Equality-Free Statements]\label{thm:cons-typeEqFree}
+Let $\varphi$ be a closed proposition of $\CICS$ containing no propositional equality at $\Type_u$ (and no direct reference to $\Coded$ or distinct empty-type identities). If $\CCTTHSet \vdash \fwds{\varphi}$, then $\varphi$ holds in every standard Grothendieck-universe set model of $\CICS$ and is provable in $\CICS$ via the reverse hSet translation (\cref{thm:bwdHSet}; mechanized in \code{ReverseHSet.conservativityS\_typeEqFree}).
+\end{theorem}
+
+\subsection{Formal \texorpdfstring{$\eps$}{eps}-Elimination and Sharpness (Theorems~4a and~4b)}
+
+We now close the second open gap: proving formally when universe-polymorphic Hilbert choice $\eps$ can be eliminated over set-level $\ac + \lem$, and exhibiting a concrete counterexample when the syntactic side condition is violated.
+
+Let $\mathcal{T} := \CCTTO + \etabot + \lem + \ac$, and let $\mathcal{T}[\eps]$ adjoin the universe-polymorphic constant $\eps_\ell : \Eps_\ell$ for all levels $\ell \in \mathbb{N}$.
+
+\begin{theorem}[Formal $\eps$-Elimination, \code{EpsElim.eps\_elim}]\label{thm:eps-elim}
+Suppose $\Gamma \vdash_{\mathcal{T}[\eps]} t : \varphi$ where:
+\begin{enumerate}
+  \item $\eps$ does not occur in $\Gamma$ or $\varphi$;
+  \item no parameterless inductive declaration in the signature mentions $\eps$;
+  \item the derivation instantiates $\eps$ at finitely many universe levels $L = \{\ell_1, \dots, \ell_k\}$; and
+  \item $\varphi$ is a proposition ($\Gamma \vdash_{\mathcal{T}} h_\varphi : \IsProp(\varphi)$, e.g., $\varphi = \El(p)$).
+\end{enumerate}
+Then there exists a term $t'$ such that $\Gamma \vdash_{\mathcal{T}} t' : \varphi$ (with zero occurrences of $\eps$).
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots, \ell_k\}$ is finite and computable by structural recursion on the derivation. Since no parameterless inductive in the signature mentions $\eps$ (condition~2), every occurrence of $\eps_{\ell_i}$ inside $t$ appears strictly inside terms and types that can be uniformly abstracted into local context variables $e_1 : \Eps_{\ell_1}, \dots, e_k : \Eps_{\ell_k}$. Replacing each $\eps_{\ell_i}$ by $e_i$ preserves typing and conversion, producing a $\mathcal{T}$-derivation
+\[
+  \Gamma,\; e_1 : \Eps_{\ell_1},\; \dots,\; e_k : \Eps_{\ell_k} \;\vdash_{\mathcal{T}}\; \hat{t} : \varphi
+\]
+(since $\eps$ is absent from $\Gamma$ and $\varphi$, their types remain unchanged). Finally, we discharge $e_k, \dots, e_1$ iteratively by eliminating $\mathsf{eps\_exists}_{\ell_i} : \Trunc{\Eps_{\ell_i}}$ (proved in $\mathcal{T}$ from $\ac + \lem$) via propositional truncation recursion $\Trunc{-}\text{-}\mathsf{rec}$ into the hProp target $(\varphi, h_\varphi)$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  stepbox/.style={draw=stratumSbd, fill=stratumSbg, rounded corners=4pt, minimum height=1.2cm, align=center, inner sep=6pt, line width=0.85pt},
+  badbox/.style={draw=stratumHbd, fill=stratumHbg, rounded corners=4pt, minimum height=1.35cm, align=center, inner sep=6pt, line width=0.85pt},
+  arr/.style={-{Stealth[length=2.3mm]}, line width=0.95pt}
+]
+  % Top row: Theorem 4a (eps_elim) with guaranteed spacing
+  \node[stepbox, text width=3.3cm] (s1) at (0, 0)
+    {$\Gamma \vdash_{\mathcal{T}[\eps]} t : \varphi$\\[2pt]{\scriptsize $\eps \notin \Gamma, \varphi$; $\IsProp(\varphi)$}};
+  \node[stepbox, text width=3.2cm, right=0.8cm of s1] (s2)
+    {Finite level footprint\\[2pt]{\scriptsize $L = \{\ell_1, \dots, \ell_k\}$}};
+  \node[stepbox, text width=4.3cm, right=0.8cm of s2] (s3)
+    {Abstract into context\\[2pt]{\scriptsize $\Gamma, e_1:\Eps_{\ell_1}, \dots, e_k:\Eps_{\ell_k} \vdash_{\mathcal{T}} \hat{t} : \varphi$}};
+  \node[stepbox, text width=3.4cm, right=0.8cm of s3] (s4)
+    {$\Gamma \vdash_{\mathcal{T}} t' : \varphi$\\[2pt]{\scriptsize Elim.\ $\Trunc{\Eps_{\ell_i}}$ via $\ac+\lem$}};
+
+  \node[font=\bfseries\footnotesize, text=stratumSbd, anchor=south west] at ([yshift=4pt]s1.north west)
+    {Theorem 4a: Formal $\eps$-Elimination (Valid when no parameterless inductive mentions $\eps$)};
+
+  \draw[arr, stratumSbd] (s1) -- (s2);
+  \draw[arr, stratumSbd] (s2) -- (s3);
+  \draw[arr, stratumSbd] (s3) -- (s4);
+
+  % Bottom row: Theorem 4b (Sharpness obstruction) with guaranteed vertical clearance
+  \node[badbox, text width=5.6cm, below=1.45cm of s1.south west, anchor=north west] (b1)
+    {$\mathsf{data}\ \mathsf{Bad} : \Type_0\ \mathsf{where}$\\[2pt]{\scriptsize $\mathsf{mk} : \Path(\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1),\, \mathsf{true}) \to \mathsf{Bad}$}};
+  \node[badbox, text width=5.1cm, right=0.9cm of b1] (b2)
+    {Abstracting $\eps_0 \mapsto e_0$ changes type\\[2pt]{\scriptsize $\mathsf{Bad}(e_0)$ is a \emph{family} parameterized by $e_0$,}\\[-1pt]{\scriptsize NOT identical to global $\mathsf{Bad}$!}};
+  \node[badbox, text width=4.6cm, right=0.9cm of b2] (b3)
+    {Obstruction (\code{eps\_elim\_sharp})\\[2pt]{\scriptsize $\exists\, \mathcal{M}_1, \mathcal{M}_2$: $\mathcal{M}_1 \models \Trunc{\mathsf{Bad}}$,}\\[-1pt]{\scriptsize $\mathcal{M}_2 \models \neg\Trunc{\mathsf{Bad}}$ (choice-dependent)}};
+
+  \node[font=\bfseries\footnotesize, text=stratumHbd, anchor=south west] at (b1.west |- {$(b2.north)+(0,6pt)$})
+    {Theorem 4b: Sharpness Obstruction (When a parameterless inductive $\mathsf{Bad}$ mentions $\eps$)};
+
+  \draw[arr, stratumHbd] (b1) -- (b2);
+  \draw[arr, stratumHbd, dashed] (b2) -- (b3);
+\end{tikzpicture}%
+}
+\caption{Top: the three-stage formal $\eps$-elimination transform (Theorem~\ref{thm:eps-elim}) discharging finitely many level instances of $\eps$ via $\Trunc{\Eps_{\ell_i}}$ into an hProp target $\varphi$. Bottom: why condition~(2) is sharp (Theorem~\ref{thm:eps-sharp})---a parameterless inductive $\mathsf{Bad}$ referencing $\eps_0$ has inhabitation depending on which choice function $\eps_0$ selects, blocking uniform abstraction.}
+\label{fig:eps-elim}
+\end{figure}
+
+Condition~(2) is not a technical artifact: if a global parameterless inductive declaration mentions $\eps$, its inhabitation can depend on \emph{which} element $\eps$ chooses, destroying conservativity over $\Trunc{\Eps}$ (\cref{fig:eps-elim}).
+
+\begin{theorem}[Sharpness of $\eps$-Elimination, \code{EpsElim.eps\_elim\_sharp}]\label{thm:eps-sharp}
+Extend the signature with the parameterless inductive type
+\[
+  \mathsf{data}\ \mathsf{Bad} : \Type_0\ \mathsf{where}\quad
+  \mathsf{mk} : \Path_\Bool\!\big(\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1),\, \mathsf{true}\big) \to \mathsf{Bad}.
+\]
+Then the proposition $\varphi_{\mathsf{Bad}} := \Trunc{\mathsf{Bad}}$ is an hProp whose type does not syntactically mention $\eps$ at the top level, yet:
+\begin{enumerate}
+  \item In any model interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{true}$, $\varphi_{\mathsf{Bad}}$ holds (inhabited by $|\mathsf{mk}(\refl)|_1$).
+  \item In any model interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{false}$, $\mathsf{Bad}$ is empty and $\neg \varphi_{\mathsf{Bad}}$ holds.
+\end{enumerate}
+Hence the truth of $\varphi_{\mathsf{Bad}}$ is genuinely choice-dependent, and $\eps$-elimination cannot be extended unconditionally to signatures with $\eps$-mentioning parameterless inductives.
+\end{theorem}
