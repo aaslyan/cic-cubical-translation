@@ -679,6 +679,47 @@ theorem renOk_shift (Γ : Ctx) (A : Term) : RenOk (· + 1) Γ (A :: Γ) := by
 
 /-! ### Typing (`HasType`) and Typed Conversion (`Conv`) -/
 
+/-- Syntactic Stratum-L hSet predicate for `CicL`: holds for algebraic/decidable types,
+    strict propositions `prop`/`prf`, `eq` of hSets, and closure under `Π`, `Σ`, `rec1` —
+    explicitly **excluding** universes `.type u`! -/
+inductive IsHSetL : Term → Prop where
+  | prop  : IsHSetL .prop
+  | prf {p} : IsHSetL (.prf p)
+  | empty : IsHSetL .empty
+  | unit  : IsHSetL .unit
+  | bool  : IsHSetL .bool
+  | nat   : IsHSetL .nat
+  | pi {A B} : IsHSetL B → IsHSetL (.pi A B)
+  | sigma {A B} : IsHSetL A → IsHSetL B → IsHSetL (.sigma A B)
+  | rec1 {A} : IsHSetL A → IsHSetL (.rec1 A)
+  | eq {A a b} : IsHSetL A → IsHSetL (.eq A a b)
+
+theorem IsHSetL.ren {ρ : Nat → Nat} {A : Term} (h : IsHSetL A) : IsHSetL (CicL.ren ρ A) := by
+  induction h generalizing ρ with
+  | prop => exact .prop
+  | prf => exact .prf
+  | empty => exact .empty
+  | unit => exact .unit
+  | bool => exact .bool
+  | nat => exact .nat
+  | pi _ ihB => exact .pi (ihB (ρ := liftRen ρ))
+  | sigma _ _ ihA ihB => exact .sigma (ihA (ρ := ρ)) (ihB (ρ := liftRen ρ))
+  | rec1 _ ihA => exact .rec1 (ihA (ρ := ρ))
+  | eq _ ihA => exact .eq (ihA (ρ := ρ))
+
+theorem IsHSetL.subst {σ : Nat → Term} {A : Term} (h : IsHSetL A) : IsHSetL (CicL.subst σ A) := by
+  induction h generalizing σ with
+  | prop => exact .prop
+  | prf => exact .prf
+  | empty => exact .empty
+  | unit => exact .unit
+  | bool => exact .bool
+  | nat => exact .nat
+  | pi _ ihB => exact .pi (ihB (σ := liftSub σ))
+  | sigma _ _ ihA ihB => exact .sigma (ihA (σ := σ)) (ihB (σ := liftSub σ))
+  | rec1 _ ihA => exact .rec1 (ihA (σ := σ))
+  | eq _ ihA => exact .eq (ihA (σ := σ))
+
 mutual
   inductive HasType : Ctx → Term → Term → Prop
     | var {Γ x A} :
@@ -802,6 +843,7 @@ mutual
         HasType Γ uTerm (subst0 a P) →
         HasType Γ (.eqRec A P a b q uTerm) (subst0 b P)
     | uip {Γ A a b p q u} :
+        IsHSetL A →
         HasType Γ A (.type u) →
         HasType Γ a A →
         HasType Γ b A →
@@ -1003,6 +1045,7 @@ mutual
         Conv Γ uTerm uTerm' (subst0 a P) →
         Conv Γ (.eqRec A P a b q uTerm) (.eqRec A' P' a' b' q' uTerm') (subst0 b P)
     | cong_uip {Γ A A' a a' b b' p p' q q' u} :
+        IsHSetL A →
         Conv Γ A A' (.type u) →
         Conv Γ a a' A →
         Conv Γ b b' A →
@@ -1080,8 +1123,8 @@ mutual
       rw [subst0_ren]
       exact .eqRec (hA.ren hρ) (hP.ren (renOk_lift hρ _)) (ha.ren hρ) (hb.ren hρ) (hq.ren hρ)
         (by have htmp := hu.ren hρ; rw [subst0_ren] at htmp; exact htmp)
-    | .uip hA ha hb hp hq =>
-      exact .uip (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
+    | .uip hSet hA ha hb hp hq =>
+      exact .uip hSet.ren (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
     | .conv ht hAB => exact .conv (ht.ren hρ) (hAB.ren hρ)
 
   theorem Conv.ren {Γ Δ t u A} (h : Conv Γ t u A) {ρ : Nat → Nat} (hρ : RenOk ρ Γ Δ) :
@@ -1200,8 +1243,8 @@ mutual
       exact .cong_eqRec (hA.ren hρ) (hP.ren (renOk_lift hρ _))
         (ha.ren hρ) (hb.ren hρ) (hq.ren hρ)
         (by have htmp := hu.ren hρ; rw [subst0_ren] at htmp; exact htmp)
-    | .cong_uip hA ha hb hp hq =>
-      exact .cong_uip (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
+    | .cong_uip hSet hA ha hb hp hq =>
+      exact .cong_uip hSet.ren (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
 end
 
 theorem HasType.weaken {Γ t A B} (h : HasType Γ t A) :
@@ -1333,8 +1376,8 @@ mutual
       rw [subst0_subst]
       exact .eqRec (hA.subst hσ) (hP.subst (substOk_lift hσ _)) (ha.subst hσ) (hb.subst hσ)
         (hq.subst hσ) (by have htmp := hu.subst hσ; rw [subst0_subst] at htmp; exact htmp)
-    | .uip hA ha hb hp hq =>
-      exact .uip (hA.subst hσ) (ha.subst hσ) (hb.subst hσ) (hp.subst hσ) (hq.subst hσ)
+    | .uip hSet hA ha hb hp hq =>
+      exact .uip hSet.subst (hA.subst hσ) (ha.subst hσ) (hb.subst hσ) (hp.subst hσ) (hq.subst hσ)
     | .conv ht hAB => exact .conv (ht.subst hσ) (hAB.subst hσ)
 
   theorem Conv.subst {Γ Δ t u A} (h : Conv Γ t u A) {σ : Nat → Term} (hσ : SubstOk σ Γ Δ) :
@@ -1453,8 +1496,8 @@ mutual
       exact .cong_eqRec (hA.subst hσ) (hP.subst (substOk_lift hσ _))
         (ha.subst hσ) (hb.subst hσ) (hq.subst hσ)
         (by have htmp := hu.subst hσ; rw [subst0_subst] at htmp; exact htmp)
-    | .cong_uip hA ha hb hp hq =>
-      exact .cong_uip (hA.subst hσ) (ha.subst hσ) (hb.subst hσ) (hp.subst hσ) (hq.subst hσ)
+    | .cong_uip hSet hA ha hb hp hq =>
+      exact .cong_uip hSet.subst (hA.subst hσ) (ha.subst hσ) (hb.subst hσ) (hp.subst hσ) (hq.subst hσ)
 end
 
 theorem HasType.subst0 {Γ a A t B} (ht : HasType (A :: Γ) t B) (ha : HasType Γ a A) :

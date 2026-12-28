@@ -16,17 +16,19 @@ across Stratum L (Phase 1), Stratum S (Phase 2), the classical Kan cubical-set
 model core (Phase 3), and the reverse hSet translation / Stratum H separation
 (Phase 4a).
 
-- All Stratum L theorems (plus `CcttS.el_proof_irrel`, `TransS.fwdS_*`,
+- All Stratum L theorems (plus `CcttS.el_proof_irrel`, `CcttS.HasTypeCS.piEl_isProp`,
+  `CcttS.HasTypeCS.uPath_isProp`, `TransS.fwdS_*`,
   `NonConservativity.ccttS_proves_empty1_eq_empty2*`, `ReverseHSet.cicS_uip`,
   `ReverseHSet.CcttHSet.el_proof_irrel`, and `ReverseHSet.homotopy_obstruction_cicS`)
-  depend on **zero axioms**.
-- Constructive `EpsElim.eps_elim_term` / `EpsElim.eps_elim` depend only on `[propext]`,
-  and `ReverseHSet.bwdHSet_sound` / `ReverseHSet.bwdHSet_conv_sound` depend only on
-  `[propext, Quot.sound]` (zero `Classical.choice`).
-- Semantic / ZFC model theorems (`IterSet.*`, `NonConservativity.cicS_not_*`,
-  `EpsElim.eps_elim_sharp`, `ModelCore.*`, `ReverseHSet.conservativityS_typeEqFree`,
-  `ReverseHSet.homotopy_obstruction`) depend only on Lean 4's standard axioms
-  (`propext`, `Classical.choice`, `Quot.sound`).
+  depend on **zero metatheory axioms**.
+- Constructive `EpsElim.eps_elim_term` / `EpsElim.eps_elim` depend only on `[propext]`
+  (in Lean's metatheory), and `ReverseHSet.bwdHSet_sound` / `ReverseHSet.bwdHSet_conv_sound`
+  depend only on `[propext, Quot.sound]` in Lean's metatheory (note: their translated
+  object-language `CicS` terms may invoke `CicS.choice` and `emAx`).
+- Semantic / ZFC model theorems (at universe level `≤ 1`: `IterSet.*`,
+  `NonConservativity.cicS_not_*`, `EpsElim.eps_elim_sharp`, `ModelCore.*`,
+  `ReverseHSet.reverseSoundness_and_modelInvariance`, `ReverseHSet.homotopy_obstruction`)
+  depend only on Lean 4's standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
 -/
 
 -- Phase 1: Stratum L (Theorem 1)
@@ -44,6 +46,8 @@ model core (Phase 3), and the reverse hSet translation / Stratum H separation
 #print axioms CicCubical.IterSet.U_empty_ext
 #print axioms CicCubical.IterSet.eps_exists_from_ac
 #print axioms CicCubical.CcttS.el_proof_irrel
+#print axioms CicCubical.CcttS.HasTypeCS.piEl_isProp
+#print axioms CicCubical.CcttS.HasTypeCS.uPath_isProp
 #print axioms CicCubical.TransS.fwdS_sound
 #print axioms CicCubical.TransS.fwdS_defConv_sound
 #print axioms CicCubical.TransS.fwdS_pathConv_sound
@@ -82,6 +86,6 @@ model core (Phase 3), and the reverse hSet translation / Stratum H separation
 #print axioms CicCubical.ReverseHSet.bwdHSet_sound
 #print axioms CicCubical.ReverseHSet.bwdHSet_conv_sound
 #print axioms CicCubical.ReverseHSet.eval_noUnivOrEmpty2_eq
-#print axioms CicCubical.ReverseHSet.conservativityS_typeEqFree
+#print axioms CicCubical.ReverseHSet.reverseSoundness_and_modelInvariance
 #print axioms CicCubical.ReverseHSet.homotopy_obstruction_cicS
 #print axioms CicCubical.ReverseHSet.homotopy_obstruction

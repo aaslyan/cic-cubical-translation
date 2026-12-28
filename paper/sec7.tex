@@ -4,7 +4,7 @@ We validate our metatheory along two independent axes: (1)~a standalone Lean~4 m
 
 \subsection{Lean~4 Mechanization Audit (\code{formal/CicCubical/})}\label{sec:mech}
 
-All formal proofs reside in \code{formal/CicCubical/} using Lean~4 (\code{v4.26.0}) with \textbf{zero external dependencies} (zero Mathlib), \textbf{zero \code{sorry}}, \textbf{zero \code{admit}}, \textbf{zero extra \code{axiom}}, and \textbf{zero \code{native\_decide}}. \Cref{tab:mechanization} lists all $10$ modules totaling $16{,}320$ lines of Lean~4 code, together with the exact kernel-checked \code{\#print axioms} footprint of every headline theorem verified by \code{formal/CicCubical/AxiomCheck.lean}.
+All formal proofs reside in \code{formal/CicCubical/} using Lean~4 (\code{v4.26.0}) with \textbf{zero external dependencies} (zero Mathlib), \textbf{zero \code{sorry}}, \textbf{zero \code{admit}}, \textbf{zero extra \code{axiom}}, and \textbf{zero \code{native\_decide}}. \Cref{tab:mechanization} lists all $10$ modules totaling $16{,}864$ lines of Lean~4 code, together with the exact kernel-checked \code{\#print axioms} footprint of all $47$ headline theorems verified by \code{formal/CicCubical/AxiomCheck.lean}. Notice that we report \emph{metatheory axioms} (Lean~4's \code{\#print axioms}) separately from \emph{object-language axioms} (e.g., $\CICS$'s \code{choice} and \code{emAx} appearing inside translated terms of \code{bwdHSet\_sound}).
 
 \begin{table}[t]
 \centering
@@ -15,34 +15,42 @@ All formal proofs reside in \code{formal/CicCubical/} using Lean~4 (\code{v4.26.
 \toprule
 \textbf{Module (\tcode{CicCubical/})} & \textbf{LOC} & \textbf{Key Mechanized Theorems} & \textbf{Lean~4 \tcode{\#print axioms}} \\
 \midrule
-\tcode{CicL.lean} & 1,469 & $\CICL$ syntax, typing, conversion, weakening/subst. & none ($0$ axioms) \\
-\tcode{CcttL.lean} & 1,302 & $\CCTTL$ syntax, $\etabot$, \tcode{el\_proof\_irrel} (Lem.~\ref{lem:el-irrel}) & none ($0$ axioms) \\
-\tcode{TransL.lean} & 1,524 & \tcode{fwdL\_sound}, \tcode{bwdL\_sound}, \tcode{conservativityL} (Thm.~\ref{thm:stratumL}) & none ($0$ axioms) \\
+\tcode{CicL.lean} & 1,512 & Boolean-$\Prop$ $\CICL$, \tcode{IsHSetL}-guarded \tcode{uip}, subst. & none ($0$ axioms) \\
+\tcode{CcttL.lean} & 1,333 & $\CCTTL$, $\etabot$, \tcode{IsHSetL}-guarded \tcode{hsetUip}, \tcode{el\_proof\_irrel} & none ($0$ axioms) \\
+\tcode{TransL.lean} & 1,549 & \tcode{fwdL\_sound}, \tcode{bwdL\_sound}, \tcode{conservativityL} (Thm.~\ref{thm:stratumL}) & none ($0$ axioms) \\
 \midrule
 \tcode{IterSet.lean} & 340 & \tcode{V.ext}, \tcode{U\_empty\_ext}, \tcode{eps\_exists\_from\_ac} & \tcode{propext, Quot.sound} (+\tcode{choice} for \tcode{eps\_exists}) \\
-\tcode{TransS.lean} & 2,308 & \tcode{el\_proof\_irrel}, \tcode{fwdS\_sound}, \tcode{fwdS\_cast\_sound} (Thm.~\ref{thm:fwdS}) & none ($0$ axioms) \\
-\tcode{NonConservativity.lean} & 2,291 & \tcode{ccttS\_proves\_\allowbreak empty1\_eq\_empty2}; \tcode{cicS\_not\_*} (Thm.~\ref{thm:noncons}) & none (syntactic); \tcode{propext, choice, Quot.sound} (models) \\
-\tcode{EpsElim.lean} & 3,042 & \tcode{eps\_elim} (Thm.~\ref{thm:eps-elim}); \tcode{eps\_elim\_sharp} (Thm.~\ref{thm:eps-sharp}) & \tcode{propext} (4a); \tcode{propext, choice, Quot.sound} (4b) \\
+\tcode{TransS.lean} & 2,627 & \tcode{IsProp}-guarded \tcode{squashOut}, \tcode{piEl\_isProp}, \tcode{uPath\_isProp}, \tcode{fwdS\_sound}, \tcode{fwdS\_cast\_sound} (Thm.~\ref{thm:fwdS}) & none ($0$ axioms) \\
+\tcode{NonConservativity.lean} & 2,291 & \tcode{ccttS\_proves\_\allowbreak empty1\_eq\_empty2}; \tcode{cicS\_not\_*} ($\le 1$, Thm.~\ref{thm:noncons}) & none (syntactic); \tcode{propext, choice, Quot.sound} (models) \\
+\tcode{EpsElim.lean} & 3,151 & \tcode{eps\_elim} (Thm.~\ref{thm:eps-elim}); \tcode{eps\_elim\_sharp} ($\mathcal{M}_{\mathsf{true}}, \mathcal{M}_{\mathsf{false}}$ at $\le 1$, Thm.~\ref{thm:eps-sharp}) & \tcode{propext} (4a); \tcode{propext, choice, Quot.sound} (4b) \\
 \midrule
 \tcode{ModelCore.lean} & 886 & \tcode{presheaf\_lem\_\allowbreak obstruction}, \tcode{el\_strict\_irrel}, \tcode{kan\_hprop\_\allowbreak dec\_splitting}, \tcode{hset\_ac}, \tcode{bz\_loop\_ne\_refl} (Thm.~\ref{thm:consistency} core) & \tcode{propext, Classical.choice, Quot.sound} \\
-\tcode{ReverseHSet.lean} & 3,071 & \tcode{cicS\_uip} (0 ax); \tcode{bwdHSet\_sound} (Thm.~\ref{thm:bwdHSet}); \tcode{conservativityS\_\allowbreak typeEqFree} (Thm.~\ref{thm:cons-typeEqFree}); \tcode{homotopy\_\allowbreak obstruction} (Thm.~\ref{thm:homotopy-obstr}) & \tcode{propext, Quot.sound} (6a); \tcode{propext, choice, Quot.sound} (3b, 6b) \\
-\tcode{AxiomCheck.lean} & 87 & Kernel \tcode{\#print axioms} gate for all 45 headline theorems & 0 \tcode{sorry}, standard axioms only \\
+\tcode{ReverseHSet.lean} & 3,084 & \tcode{cicS\_uip} (0 ax); \tcode{IsHSetH}-guarded \tcode{bwdHSet\_sound} (Thm.~\ref{thm:bwdHSet}); \tcode{reverseSoundness\_\allowbreak and\_modelInvariance} (Thm.~\ref{thm:cons-typeEqFree}); \tcode{homotopy\_\allowbreak obstruction} ($\le 1$, Thm.~\ref{thm:homotopy-obstr}) & \tcode{propext, Quot.sound} (6a meta; obj.\ \tcode{choice/em}); \tcode{propext, choice, Quot.sound} (3b, 6b) \\
+\tcode{AxiomCheck.lean} & 91 & Kernel \tcode{\#print axioms} gate for all 47 headline theorems & 0 \tcode{sorry}, standard axioms only \\
 \midrule
-\textbf{Total} & \textbf{16,320} & \textbf{All 6 headline theorems (syntactic + model core)} & \textbf{0 extra axioms, 0 \tcode{sorry}} \\
+\textbf{Total} & \textbf{16,864} & \textbf{All 6 headline theorems (syntactic + model core)} & \textbf{0 extra axioms, 0 \tcode{sorry}} \\
 \bottomrule
 \end{tabularx}
-\caption{Complete Lean~4 mechanization inventory and verified \code{\#print axioms} audit (\code{formal/CicCubical/AxiomCheck.lean}, Lean~4 \code{v4.26.0}, zero Mathlib). Pure Stratum~$\StratL$ and forward Stratum~$\StratS$ syntactic proofs depend on \emph{zero axioms}.}
+\caption{Complete Lean~4 mechanization inventory and verified \code{\#print axioms} audit (\code{formal/CicCubical/AxiomCheck.lean}, Lean~4 \code{v4.26.0}, zero Mathlib). Pure Stratum~$\StratL$ and forward Stratum~$\StratS$ syntactic proofs depend on \emph{zero metatheory axioms}.}
 \label{tab:mechanization}
 \end{table}
 
 \paragraph{Honest Scope of the Mechanized Core vs.\ Pen-and-Paper Semantics.}
-Our Lean~4 mechanization formalizes explicit de Bruijn core calculi capturing all essential features of $\CICO$ and $\CCTTO$ ($\Prop$/$\Om$/$\El$, $\etabot$, $\Pi$, records, $\Bool$/$\Nat$/$\EmptyOne$/$\EmptyTwo$, $\Eq$/$\Path$/$\coe$/$\hcom$, $\Quot$, $\Trunc{-}$, $\Coded$/$\Vset$, $\lem$, $\ac$, $\eps$, and schematic universe levels), rather than re-formalizing Lean~4's full surface elaborator or the entire Cisinski model category library. Specifically, the full Grothendieck-universe Quillen equivalence $\cSetKan \simeq_Q \sSet_{\mathrm{KQ}}$ and Hofmann--Streicher univalent universe construction of Theorem~\ref{thm:consistency} are proved pen-and-paper in \cref{sec:consistency}, while \code{ModelCore.lean} mechanizes the Cartesian cube category $\cube$, the presheaf obstruction to $\lem$, strict initiality and $\etabot$ of $\emptyset$, Cartesian cube contraction (\cref{lem:cube-contr}), classical $\Dec$-splitting of Kan hProps, $\ac$ on discrete hSets, and the non-degenerate $1$-type $\mathbf{B}\mathbb{Z}$ with $\loopcon \neq \refl$.
+Our Lean~4 mechanization formalizes explicit de Bruijn core calculi rather than re-formalizing Lean~4's full surface elaborator, AnTT's full implementation, or a Cisinski model category library. Six exact scope boundaries should be noted:
+\begin{enumerate}
+  \item \textbf{Boolean $\Prop$ in $\CICL$:} $\CICL$ formalizes a decidable/Boolean $\Prop$ core calculus (\code{pTrue}/\allowbreak\code{pFalse}/\allowbreak\code{propRec} and $\Type_u$-valued \code{eq}); impredicative $\Prop$ begins in $\CICS$, and faithful embeddings into full Lean~4 and AnTT are future work.
+  \item \textbf{No interval variables in mechanized syntax:} \code{CcttL}, \code{CcttS}, \code{CcttHSet}, and \code{EpsCalc} abstract path/transport syntax without explicit interval variables $\II$ or face lattices; the full Cartesian cube category $\cube$ and interval $\II$ appear in \code{ModelCore.lean} and \cref{sec:consistency}.
+  \item \textbf{Outer path-transport casts:} \code{HasTypeCastS} (Theorem~\ref{thm:fwdS}) inserts outer path-transport casts over base derivations; general recursive cast elaboration inside nested applications and binders is future work.
+  \item \textbf{Object-language $\mathsf{epsExists}$:} \code{EpsCalc} (Theorem~\ref{thm:eps-elim}) takes $\mathsf{epsExists}_\ell : \Trunc{\Eps_\ell}$ as an object-calculus rule, justified semantically from $\ac + \lem$ in \code{IterSet.eps\_exists\_from\_ac} rather than derived syntactically inside \code{EpsCalc}.
+  \item \textbf{Universe level bound $\le 1$:} The internal ZFC unprovability/impossibility models in Theorems~\ref{thm:noncons}, \ref{thm:eps-sharp}, and~\ref{thm:homotopy-obstr} cover universe levels $\le 1$ (\code{HasTypeS1} / \code{derivMaxLevel $\le 1$}), as required by G\"odel's Second Incompleteness Theorem without extra large-cardinal axioms.
+  \item \textbf{\code{ModelCore.lean} vs.\ \cref{sec:consistency}:} \code{ModelCore.lean} mechanizes $\cube$, \code{presheaf\_lem\_obstruction}, strict initiality and $\etabot$ of $\emptyset$, \code{KanCoe} ($\coe$ + reflexivity) and Cartesian cube contraction for classical $\Dec$-splitting on strict propositions, \code{hset\_ac} on discrete constant families, and $\mathbf{B}\mathbb{Z}$ with $\loopcon \neq \refl$; full $\hcom$, Sattler's equivariance condition (ACCRS~2024), Hofmann--Streicher univalent universes, and HITs are proved pen-and-paper in \cref{sec:consistency}.
+\end{enumerate}
 
 \subsection{Prototype Bidirectional Translator and Benchmarks (\code{tool/})}\label{sec:proto}
 
 To test our three-stratum design on real proof-assistant kernels, we built two standalone tools in \code{tool/}:
 \begin{enumerate}
-  \item \textbf{\code{tool/lean2antt\_strat.py} (Stratified Forward Translator, Lean~4 $\to$ AnTT):} Invokes Lean~4's kernel (\code{CoreM} + \code{Lean.collectAxioms}) to classify every declaration into $\StratL_{\mathrm{pure}}$, $\StratL_{\mathrm{cl}}$, $\StratS_{\mathrm{quot}}$, or $\StratS_{\mathrm{choice}}$, and compiles directly to self-contained AnTT \code{.core.antt} files targeting Stratum~$\StratL$ directly (\textbf{zero $\Coded$, zero $\eps$}).
+  \item \textbf{\code{tool/lean2antt\_strat.py} (Stratified Forward Translator, Lean~4 $\to$ AnTT):} Invokes Lean~4's kernel (\code{CoreM} + \code{Lean.collectAxioms}) to classify every declaration into $\StratL_{\mathrm{pure}}$, $\StratL_{\mathrm{cl}}$, $\StratS_{\mathrm{quot}}$, or $\StratS_{\mathrm{choice}}$, and compiles strictly from the Lean kernel \code{Expr} AST (zero declaration-name dispatch) to self-contained AnTT \code{.core.antt} files targeting Stratum~$\StratL$ directly (\textbf{zero $\Coded$, zero $\eps$}). Statement preservation and name-independence are enforced by an automated adversarial test suite (\code{tool/test\_statement\_preservation.py}) checking rename invariance, adversarial name collisions (\code{ChoiceMismatch.total\_choice\_prop : Nonempty Bool}, verified by \code{antt-core --kernel both} with zero axioms), and rejection of escaping \code{Classical.choice}.
   \item \textbf{\code{tool/antt2lean.py} (Reverse hSet Translator, AnTT $\to$ Lean~4):} Decodes AnTT's self-delimiting binary export format (\code{antt stored items 2}, tags \code{0..54}), verifies \emph{every} item's SHA-256 digest prior to decoding, enforces the \textbf{Theorem~\ref{thm:homotopy-obstr} Stratum~$\StratH$ gate} (rejecting higher \code{PathCon} constructors and univalent \code{V}, \code{VIn}, \code{VProj}, \code{Box}, \code{Cap} terms with exit code~2), and emits standalone Lean~4 files checked by Lean~4's kernel with zero \code{sorry}.
 \end{enumerate}
 
@@ -59,11 +67,11 @@ We evaluate both directions on five self-contained, zero-Mathlib public benchmar
 \textbf{Benchmark} & \textbf{Lean} & \textbf{Classified} & \textbf{AnTT Items} & \textbf{AnTT Axioms} & \textbf{$\Coded$/$\eps$} & \textbf{\code{antt}} & \textbf{\code{antt-core}} & \textbf{Export} \\
  & \textbf{Decls} & \textbf{Strata} & \textbf{(def/data/rec)} & \textbf{(allowlisted)} & & \textbf{\code{check}} & \textbf{\code{both}} & \textbf{Size} \\
 \midrule
-\code{Bench1\_ClassicalLogic} & 6 & $\StratL_{\mathrm{pure}}, \StratL_{\mathrm{cl}}$ & 57 (50/4/3) & \code{L.lem} only & \textbf{0 / 0} & 9.7\,ms & 24.0\,ms & 32.9\,KB \\
-\code{Bench2\_PeanoInt} & 15 & $\StratL_{\mathrm{pure}}$ & 42 (37/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 9.6\,ms & 40.8\,ms & 34.9\,KB \\
-\code{Bench3\_ListTree} & 20 & $\StratL_{\mathrm{pure}}$ & 57 (52/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 11.7\,ms & 40.5\,ms & 51.4\,KB \\
-\code{Bench4\_Quotients} & 35 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{quot}}$ & 91 (84/5/2) & \textbf{none} (0-HIT) & \textbf{0 / 0} & 14.0\,ms & 42.6\,ms & 70.4\,KB \\
-\code{Bench5\_PigeonholeChoice} & 4 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{choice}}$ & 19 (15/4/0) & \code{S.ac} only & \textbf{0 / 0} & 8.5\,ms & 37.7\,ms & 19.6\,KB \\
+\code{Bench1\_ClassicalLogic} & 6 & $\StratL_{\mathrm{pure}}, \StratL_{\mathrm{cl}}$ & 57 (50/4/3) & \code{L.lem} only & \textbf{0 / 0} & 10.4\,ms & 38.1\,ms & 32.9\,KB \\
+\code{Bench2\_PeanoInt} & 15 & $\StratL_{\mathrm{pure}}$ & 42 (37/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 10.5\,ms & 30.8\,ms & 34.9\,KB \\
+\code{Bench3\_ListTree} & 20 & $\StratL_{\mathrm{pure}}$ & 57 (52/3/2) & \textbf{none} (\code{clean}) & \textbf{0 / 0} & 13.3\,ms & 31.2\,ms & 51.4\,KB \\
+\code{Bench4\_Quotients} & 35 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{quot}}$ & 91 (84/5/2) & \textbf{none} (0-HIT) & \textbf{0 / 0} & 14.4\,ms & 41.8\,ms & 70.4\,KB \\
+\code{Bench5\_PigeonholeChoice} & 4 & $\StratL_{\mathrm{pure}}, \StratS_{\mathrm{choice}}$ & 19 (15/4/0) & \code{S.ac} only & \textbf{0 / 0} & 8.7\,ms & 22.1\,ms & 19.6\,KB \\
 \bottomrule
 \end{tabular}%
 }

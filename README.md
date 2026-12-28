@@ -8,9 +8,9 @@ Lean 4 (Calculus of Inductive Constructions with impredicative proof-irrelevant 
 
 Lean 4 conflates *logic* and *set theory* (every type carries UIP via `Prop`-valued `Eq`) and lacks native higher homotopy types. Cartesian Cubical Type Theory keeps **three strata** separate:
 
-1. **Stratum $\mathcal{L}$ — Pure Dependent Logic:** $\Pi$, $\Sigma$, algebraic/W-types, strict propositions (`Prop` $\leftrightarrow$ `Ω`), decidable/hSet equality. Here the two systems are **bidirectionally equivalent and conservative**.
-2. **Stratum $\mathcal{S}$ — Classical Set Theory:** arbitrary sets (`hSet` / Aczel iterative sets $V$), quotients (`Quot` $\leftrightarrow$ 0-truncated HITs), and choice (`Classical.choice` / `eps` vs. set-level `ac`). Here forward translation is **sound** (`CIC -> AnTT`), **provably non-conservative on type equality** (two empty types collapse in coded universes), **conservative on type-equality-free statements**, and `eps` is **eliminable** over `ac + lem` under an explicit syntactic condition.
-3. **Stratum $\mathcal{H}$ — Higher Homotopy Types:** non-hSet HITs ($S^1$) and univalent universes. Strictly AnTT-only relative to Lean's native `Eq`, while AnTT's $(\mathcal{L} + \mathcal{S}_{\mathrm{hSet}})$ fragment translates cleanly **back** into Lean 4.
+1. **Stratum $\mathcal{L}$ — Pure Dependent Logic:** $\Pi$, $\Sigma$, algebraic types, decidable/strict propositions (`Prop` $\leftrightarrow$ `Ω`/`El` via $\eta_\bot$), hSet-restricted equality (`IsHSetL`). On our formalized Boolean-`Prop` core calculi (`CicL` / `CcttL`), the two systems are **bidirectionally equivalent and conservative** (zero axioms, zero `Coded`, zero `eps`).
+2. **Stratum $\mathcal{S}$ — Classical Set Theory:** arbitrary sets (`IsSet` / Aczel iterative sets $V$), quotients (`Quot` $\leftrightarrow$ 0-truncated HITs), and choice (`Classical.choice` / `eps` vs. set-level `ac`). Here forward translation (`CicS -> CcttS`) is **sound** (with `IsProp`-guarded `squashOut` and outer path-transport casts), **provably non-conservative on type equality** (two empty types collapse in coded universes, with independence in `CicS` mechanized at level $\le 1$), paired with **reverse hSet soundness & coded-vs.-tagged model invariance** on universe-free statements (`NoUnivOrEmpty2`), and `eps` is **eliminable** over `‖Eps‖₁` under an explicit syntactic condition (sharp at level $\le 1$ via choice-dependent `Bad`).
+3. **Stratum $\mathcal{H}$ — Higher Homotopy Types:** non-hSet HITs ($S^1$) and univalent universes. Strictly non-embeddable into `CicS` via any `Path ↦ Eq`-preserving translation (mechanized unconditionally at level $\le 1$), while the hSet-guarded fragment `CcttHSet` translates soundly **back** into `CicS + em`.
 
 ## Open Problems Addressed
 
@@ -21,7 +21,7 @@ Anthropic's public release of AnTT (`anthropics/rattle`, `antt/docs/overview.md`
 3. No published consistency model for AnTT's Cartesian cubical rules together with `η` at `⊥`, `lem`, and `ac`.
 4. No reverse translation (`AnTT -> Lean 4`) identifying the exact fragment where bidirectional proof transport holds.
 
-This project addresses all four systematically, combining pen-and-paper semantics (classical Kan cubical-set model) with Lean 4 mechanization of the syntactic core calculi, translations, counterexamples, and $\varepsilon$-elimination, plus a prototype bidirectional translation tool on pure-logic/math benchmarks.
+This project investigates all four systematically over formalized core calculi (abstracting path/transport without explicit interval variables; full $\square$ and $\mathbb{I}$ appear in `ModelCore.lean` and the pen-and-paper semantics), combining a pen-and-paper equivariant Cartesian Kan cubical-set model (after Awodey 2023 / ACCRS 2024) with a 16,864-LOC zero-`sorry` Lean 4 mechanization of the core calculi, translations, counterexamples, and $\varepsilon$-elimination, plus a name-independent prototype bidirectional translation tool on pure-logic/math benchmarks.
 
 ## Project Structure
 
@@ -39,7 +39,7 @@ This project addresses all four systematically, combining pen-and-paper semantic
 | Phase 1 | Lean 4 mechanization of Stratum $\mathcal{L}$ (syntax, typing, bidirectional translation, soundness & conservativity) | Complete |
 | Phase 2 | Lean 4 mechanization of Stratum $\mathcal{S}$ (`Ω`, `Coded`, forward soundness, non-conservativity counterexample, `eps`-elimination) | Complete |
 | Phase 3 | Classical Kan cubical-set consistency model of $\mathsf{CCTT} + \eta_\bot + \mathsf{lem} + \mathsf{ac}$ (paper proof + formalized finite/core fragments) | Complete |
-| Phase 4a | Lean 4 mechanization of Reverse $\mathcal{L} + \mathcal{S}_{\mathrm{hSet}} \to \mathsf{CIC}$ translation (Thm 6a), type-equality-free conservativity (Thm 3b), & Stratum $\mathcal{H}$ obstruction (Thm 6b) | Complete |
+| Phase 4a | Lean 4 mechanization of Reverse $\mathcal{L} + \mathcal{S}_{\mathrm{hSet}} \to \mathsf{CIC}$ translation (Thm 6a), reverse soundness & model invariance (Thm 3b), & Stratum $\mathcal{H}$ obstruction (Thm 6b) | Complete |
 | Phase 4b | Prototype bidirectional translator (`tool/`) on pure-logic/math benchmarks | Complete |
 | Phase 5 | LaTeX paper draft, related-work positioning, and reproducible artifact packaging | Complete |
 | Phase 6 | Adversarial audit, axiom/sorry checks, visual PDF review, submission readiness | Complete |

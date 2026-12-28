@@ -239,6 +239,19 @@ theorem lookup_fwdCtx {Γ : CicL.Ctx} {x : Nat} {A : CicL.Term}
 
 /-! ### Theorem 1a: Forward Soundness (`CicL → CcttL`) -/
 
+theorem fwdL_isHSetL {A : CicL.Term} (h : CicL.IsHSetL A) : CcttL.IsHSetL (fwdL A) := by
+  induction h with
+  | prop => exact .omega
+  | prf => exact CcttL.IsHSetL.el _
+  | empty => exact .empty
+  | unit => exact .unit
+  | bool => exact .bool
+  | nat => exact .nat
+  | pi _ ihB => exact .pi ihB
+  | sigma _ _ ihA ihB => exact .sigma ihA ihB
+  | rec1 _ ihA => exact .rec1 ihA
+  | eq _ ihA => exact .path ihA
+
 mutual
   /-- **Theorem 1a (Forward Typing Soundness):**
       Every well-typed `CicL` derivation translates to a well-typed `CcttL` derivation. -/
@@ -308,8 +321,8 @@ mutual
       rw [fwdL_subst0]
       exact .transport (fwdL_sound hA) (fwdL_sound hP) (fwdL_sound ha) (fwdL_sound hb)
         (fwdL_sound hq) (by have htmp := fwdL_sound hu; rw [fwdL_subst0] at htmp; exact htmp)
-    | .uip hA ha hb hp hq =>
-      exact .hsetUip (fwdL_sound hA) (fwdL_sound ha) (fwdL_sound hb)
+    | .uip hSet hA ha hb hp hq =>
+      exact .hsetUip (fwdL_isHSetL hSet) (fwdL_sound hA) (fwdL_sound ha) (fwdL_sound hb)
         (fwdL_sound hp) (fwdL_sound hq)
     | .conv ht hAB => exact .conv (fwdL_sound ht) (fwdL_conv_sound hAB)
 
@@ -433,8 +446,8 @@ mutual
       exact .cong_transport (fwdL_conv_sound hA) (fwdL_conv_sound hP)
         (fwdL_conv_sound ha) (fwdL_conv_sound hb) (fwdL_conv_sound hq)
         (by have htmp := fwdL_conv_sound hu; rw [fwdL_subst0] at htmp; exact htmp)
-    | .cong_uip hA ha hb hp hq =>
-      exact .cong_hsetUip (fwdL_conv_sound hA) (fwdL_conv_sound ha) (fwdL_conv_sound hb)
+    | .cong_uip hSet hA ha hb hp hq =>
+      exact .cong_hsetUip (fwdL_isHSetL hSet) (fwdL_conv_sound hA) (fwdL_conv_sound ha) (fwdL_conv_sound hb)
         (fwdL_conv_sound hp) (fwdL_conv_sound hq)
 end
 
@@ -643,6 +656,18 @@ theorem lookup_bwdCtx {Δ : CcttL.Ctx} {x : Nat} {A : CcttL.Term}
 
 /-! ### Theorem 1b: Reverse Soundness (`CcttL → CicL`) -/
 
+theorem bwdL_isHSetL {A : CcttL.Term} (h : CcttL.IsHSetL A) : CicL.IsHSetL (bwdL A) := by
+  induction h with
+  | omega => exact .prop
+  | empty => exact .empty
+  | unit => exact .unit
+  | bool => exact .bool
+  | nat => exact .nat
+  | pi _ ihB => exact .pi ihB
+  | sigma _ _ ihA ihB => exact .sigma ihA ihB
+  | rec1 _ ihA => exact .rec1 ihA
+  | path _ ihA => exact .eq ihA
+
 mutual
   /-- **Theorem 1b (Reverse Typing Soundness):**
       Every well-typed `CcttL` derivation translates back to a well-typed `CicL` derivation. -/
@@ -709,8 +734,8 @@ mutual
       rw [bwdL_subst0]
       exact .eqRec (bwdL_sound hA) (bwdL_sound hP) (bwdL_sound ha) (bwdL_sound hb)
         (bwdL_sound hq) (by have htmp := bwdL_sound hu; rw [bwdL_subst0] at htmp; exact htmp)
-    | .hsetUip hA ha hb hp hq =>
-      exact .uip (bwdL_sound hA) (bwdL_sound ha) (bwdL_sound hb)
+    | .hsetUip hSet hA ha hb hp hq =>
+      exact .uip (bwdL_isHSetL hSet) (bwdL_sound hA) (bwdL_sound ha) (bwdL_sound hb)
         (bwdL_sound hp) (bwdL_sound hq)
     | .conv ht hAB => exact .conv (bwdL_sound ht) (bwdL_conv_sound hAB)
 
@@ -827,8 +852,8 @@ mutual
       exact .cong_eqRec (bwdL_conv_sound hA) (bwdL_conv_sound hP)
         (bwdL_conv_sound ha) (bwdL_conv_sound hb) (bwdL_conv_sound hq)
         (by have htmp := bwdL_conv_sound hu; rw [bwdL_subst0] at htmp; exact htmp)
-    | .cong_hsetUip hA ha hb hp hq =>
-      exact .cong_uip (bwdL_conv_sound hA) (bwdL_conv_sound ha) (bwdL_conv_sound hb)
+    | .cong_hsetUip hSet hA ha hb hp hq =>
+      exact .cong_uip (bwdL_isHSetL hSet) (bwdL_conv_sound hA) (bwdL_conv_sound ha) (bwdL_conv_sound hb)
         (bwdL_conv_sound hp) (bwdL_conv_sound hq)
 end
 

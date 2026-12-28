@@ -2,7 +2,8 @@
 
 This directory implements our stratified bidirectional proof-translation prototype between Lean 4 (`CIC`) and AnTT (`CCTT`), empirically validating the three-stratum architecture ($\mathcal{L} / \mathcal{S} / \mathcal{H}$):
 
-- [`lean2antt_strat.py`](lean2antt_strat.py) — **Stratified Forward Translator** (`Lean 4 -> AnTT .core.antt`): inspects each Lean 4 declaration's exact kernel axiom footprint (`Lean.collectAxioms`) and direct constant dependencies, classifies declarations into Stratum $\mathcal{L}_{\mathrm{pure}}$, $\mathcal{L}_{\mathrm{cl}}$, $\mathcal{S}_{\mathrm{quot}}$, or $\mathcal{S}_{\mathrm{choice}}$, and emits self-contained AnTT core syntax targeting Stratum $\mathcal{L}$ directly (**zero `Coded` iterative-set codes, zero global `eps`** across all 5 benchmarks).
+- [`lean2antt_strat.py`](lean2antt_strat.py) — **Stratified Forward Translator** (`Lean 4 -> AnTT .core.antt`): inspects each Lean 4 declaration's exact kernel axiom footprint (`Lean.collectAxioms`) and kernel `Expr` AST structure (zero declaration-name dispatch), classifies declarations into Stratum $\mathcal{L}_{\mathrm{pure}}$, $\mathcal{L}_{\mathrm{cl}}$, $\mathcal{S}_{\mathrm{quot}}$, or $\mathcal{S}_{\mathrm{choice}}$, and emits self-contained AnTT core syntax targeting Stratum $\mathcal{L}$ directly (**zero `Coded` iterative-set codes, zero global `eps`** across all 5 benchmarks).
+- [`test_statement_preservation.py`](test_statement_preservation.py) — **Adversarial Statement-Preservation Test Suite**: verifies name-independence via Test A (rename invariance on `Bench5_PigeonholeChoice`), Test B (adversarial name collision `ChoiceMismatch.total_choice_prop : Nonempty Bool`, verified by `antt check --no-cache` and `antt-core --kernel both` with 0 axioms and zero `S.ac`), and Test C (adversarial escaping `Classical.choice` cleanly rejected with an explicit error).
 - [`antt2lean.py`](antt2lean.py) — **Reverse hSet Translator** (`AnTT binary export -> Lean 4`): parses AnTT's self-delimiting binary kernel export format (`antt stored items 2`, tags `0..54`), cryptographically verifies every item's SHA-256 digest before decoding, enforces the **Stratum $\mathcal{H}$ rejection gate** (Theorem 6b — rejecting `PathCon` on non-hSet HITs and univalent `V`/`VIn`/`VProj`/`Box`/`Cap` terms), and emits standalone Lean 4 files checked by Lean 4's kernel with **0 `sorry`**.
 - [`benchmarks/`](benchmarks/) — 5 self-contained, zero-Mathlib, public pure-logic / elementary-mathematics benchmarks.
 
@@ -21,6 +22,17 @@ export ANTT_EXPORT_BIN="${ANTT_EXPORT_BIN:-antt-export}"
 export BENCH_DIR="${BENCH_DIR:-/tmp/cic-bench}"
 mkdir -p "$BENCH_DIR/forward" "$BENCH_DIR/backward"
 ```
+
+### Adversarial Statement-Preservation Tests (`tool/test_statement_preservation.py`)
+
+```bash
+python3 tool/test_statement_preservation.py
+```
+
+All three tests pass (both locally with Lean 4 and on `x86_64` Linux with `ANTT_BIN` and `ANTT_CORE_BIN` enabled):
+- **Test A (Rename invariance):** Renaming `Bench5_PigeonholeChoice.total_choice_prop` $\to$ `total_choice_renamed` and `fin3_choice_prop` $\to$ `fin3_choice_renamed` produces byte-identical AnTT types and bodies (modulo identifier name) and passes `antt check --no-cache` + `antt-core --kernel both --allow-axioms S.ac`.
+- **Test B (Adversarial name collision):** `ChoiceMismatch.total_choice_prop : Nonempty Bool := Nonempty.intro (Classical.choice (show Nonempty Bool from ⟨true⟩))` translates genuinely to `(("S.Trunc" {0}) "L.Bool")` = `(let this : (("S.Trunc" {0}) "L.Bool") = ("S.Trunc.in" "L.Bool.true") in this)` with **zero axioms** (`antt check --no-cache` and `antt-core --kernel both` pass without `--allow-axioms`, and output contains zero `S.ac`).
+- **Test C (Adversarial escaping choice):** `ChoiceEscape.total_choice_prop : Bool := Classical.choice ⟨true⟩` cleanly fails with `RuntimeError: Unsupported Classical.choice occurrence...` rather than fabricating a different statement.
 
 ### Forward Translation + Dual-Kernel Verification + Binary Export
 
@@ -94,11 +106,11 @@ Verified with Lean 4 `v4.26.0`, `antt check --no-cache`, and **`antt-core --kern
 
 | Benchmark | Lean Decls | Classified Strata | Lean Axioms | AnTT Items (def/data/rec) | AnTT Axioms Allowed | `Coded` / `eps` | Lean Export | Translate | `antt check` | `antt-core both` | Export Size |
 |---|---:|---|---|---|---|:---:|---:|---:|---:|---:|---:|
-| `Bench1_ClassicalLogic` | 6 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{L}_{\mathrm{cl}}$ | `choice, propext, Quot` (via `em`) | 57 (50 / 4 / 3) | `L.lem` only | **0 / 0** | 1.89 s | 0.5 ms | 9.7 ms (`ok`) | 24.0 ms (`passed`) | 32.9 KB |
-| `Bench2_PeanoInt` | 15 | $\mathcal{L}_{\mathrm{pure}}$ | none | 42 (37 / 3 / 2) | **none** (`clean`) | **0 / 0** | 0.75 s | 0.8 ms | 9.6 ms (`ok`) | 40.8 ms (`passed`) | 34.9 KB |
-| `Bench3_ListTree` | 20 | $\mathcal{L}_{\mathrm{pure}}$ | none | 57 (52 / 3 / 2) | **none** (`clean`) | **0 / 0** | 0.76 s | 1.7 ms | 11.7 ms (`ok`) | 40.5 ms (`passed`) | 51.4 KB |
-| `Bench4_Quotients` | 35 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{S}_{\mathrm{quot}}$ | `Quot.sound` | 91 (84 / 5 / 2) | **none** (`clean`, 0-HIT) | **0 / 0** | 0.75 s | 1.7 ms | 14.0 ms (`ok`) | 42.6 ms (`passed`) | 70.4 KB |
-| `Bench5_PigeonholeChoice` | 4 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{S}_{\mathrm{choice}}$ | `Classical.choice` | 19 (15 / 4 / 0) | `S.ac` only | **0 / 0** | 0.72 s | 0.5 ms | 8.5 ms (`ok`) | 37.7 ms (`passed`) | 19.6 KB |
+| `Bench1_ClassicalLogic` | 6 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{L}_{\mathrm{cl}}$ | `choice, propext, Quot` (via `em`) | 57 (50 / 4 / 3) | `L.lem` only | **0 / 0** | 1.89 s | 0.5 ms | 10.4 ms (`ok`) | 38.1 ms (`passed`) | 32.9 KB |
+| `Bench2_PeanoInt` | 15 | $\mathcal{L}_{\mathrm{pure}}$ | none | 42 (37 / 3 / 2) | **none** (`clean`) | **0 / 0** | 0.75 s | 0.8 ms | 10.5 ms (`ok`) | 30.8 ms (`passed`) | 34.9 KB |
+| `Bench3_ListTree` | 20 | $\mathcal{L}_{\mathrm{pure}}$ | none | 57 (52 / 3 / 2) | **none** (`clean`) | **0 / 0** | 0.76 s | 1.7 ms | 13.3 ms (`ok`) | 31.2 ms (`passed`) | 51.4 KB |
+| `Bench4_Quotients` | 35 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{S}_{\mathrm{quot}}$ | `Quot.sound` | 91 (84 / 5 / 2) | **none** (`clean`, 0-HIT) | **0 / 0** | 0.75 s | 1.7 ms | 14.4 ms (`ok`) | 41.8 ms (`passed`) | 70.4 KB |
+| `Bench5_PigeonholeChoice` | 4 | $\mathcal{L}_{\mathrm{pure}}, \mathcal{S}_{\mathrm{choice}}$ | `Classical.choice` | 19 (15 / 4 / 0) | `S.ac` only | **0 / 0** | 0.72 s | 0.5 ms | 8.7 ms (`ok`) | 22.1 ms (`passed`) | 19.6 KB |
 
 **Key empirical observations:**
 1. **Stratification eliminates `Coded` and `eps` completely** across all 5 benchmarks (including quotients and classical choice!).

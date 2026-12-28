@@ -24,10 +24,10 @@ The universe hierarchy of $\CICO$ consists of sorts $\Sort_0 = \Prop$ and $\Sort
 \end{mathpar}
 Impredicative $\Prop$ (\textsc{Pi-Impred}) allows quantifying over arbitrary $\Type_u$ while remaining in $\Prop$. Definitional proof irrelevance (\textsc{Prop-Irrel}) equates any two terms of the same proposition judgmentally. Propositional equality $\Eq_A(a,b)$ lives in $\Prop$ (\textsc{Eq-Form}) and permits large elimination into $\Sort_v$ because it is a syntactic subsingleton inductive family (alongside $\Empty$, $\Unit$, and $\mathsf{Acc}$). Immediate consequence: for \emph{every} type $A : \Type_u$, \textsc{Prop-Irrel} yields judgmental UIP ($\Gamma \vdash p \equiv q : \Eq_A(a, b)$), collapsing every higher identity space to a singleton.
 
-We stratify $\CICO$ into two fragments:
+We stratify $\CICO$ into two formalized core calculi:
 \begin{itemize}
-  \item $\CICL$ (Stratum~$\StratL$): $\Prop$ (with \textsc{Prop-Irrel}), $\Type_u$, $\Pi$, $\Sigma$/records, algebraic/W-types ($\Empty$, $\Unit$, $\Bool$, $\Nat$, lists, trees) with structural recursors, $\Eq$ restricted to $\StratL$-types, and optionally classical excluded middle $\code{em} : \Pi (P : \Prop). P \lor \neg P$.
-  \item $\CICS$ (Stratum~$\StratL + \StratS$): $\CICL$ extended with Lean~4's three standard axioms:
+  \item $\CICL$ (Stratum~$\StratL$, \code{CicL.lean}): a decidable/Boolean-$\Prop$ core calculus with a $2$-element proposition type (\code{pTrue}/\code{pFalse}, \code{propRec} eliminating into any type, judgmental \rulelbl{Prop-Irrel} on \code{prf}), $\Type_u$, $\Pi$, $\Sigma$, single-field records, algebraic base types ($\Empty$, $\Unit$, $\Bool$, $\Nat$), $\Eq$ in $\Type_u$ with UIP restricted via an inductive syntactic hSet predicate \code{IsHSetL} (explicitly excluding $\Type_u$). Lean's full impredicative $\Prop$ (with \rulelbl{Pi-Impred} and $\Prop$-valued $\Eq$) begins in $\CICS$ below.
+  \item $\CICS$ (Stratum~$\StratL + \StratS$, \code{TransS.lean}): impredicative $\Prop$ with \rulelbl{Pi-Impred}, \rulelbl{Prop-Irrel}, $\Prop$-valued $\Eq$ (giving uniform UIP), $\mathsf{Acc}$, $\EmptyOne/\EmptyTwo$, and Lean~4's three standard axioms:
   \begin{align*}
     \code{propext} &: \Pi (P, Q : \Prop).\, (P \leftrightarrow Q) \to \Eq_\Prop(P, Q), \\
     \code{Quot.sound} &: \Pi (a, b : A).\, R\, a\, b \to \Eq_{\Quot\, A\, R}(\Quot.\mathsf{mk}\, a, \Quot.\mathsf{mk}\, b) \\
@@ -64,6 +64,10 @@ Two opt-in classical axioms may be added at each level $\ell$ (where $\IsProp(A)
   \ac_{\ell,\ell'} &: \Pi (A : \Type_\ell).\, \IsSet(A) \to \Pi (B : A \to \Type_{\ell'}). \\
     &\qquad (\Pi x.\,\IsSet(B\, x)) \to (\Pi x.\,\Trunc{B\, x}) \to \Trunc{\Pi x.\, B\, x}.
 \end{align*}
+
+\begin{remark}[Core-calculus abstraction of intervals]
+In our Lean~4 syntactic mechanizations (\code{CcttL}, \code{CcttS}, \code{CcttHSet}, and \code{EpsCalc}), we abstract the cubical path/transport fragment directly ($\Path$, $\refl$, $\coe$/$\mathsf{transport}$, $\hcom$) without explicit interval context variables $i : \II$ or face lattices $\FF$. Full Cartesian cubes $\cube$ and the interval object $\II$ are formalized in \code{ModelCore.lean} and analyzed semantically in \cref{sec:consistency}. Constructing faithful syntactic embeddings from our core calculi into the full Lean~4 and AnTT implementations remains future work.
+\end{remark}
 
 \subsection{Exact Foundational Mismatches}
 

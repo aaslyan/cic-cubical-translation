@@ -2175,11 +2175,14 @@ theorem eps_elim {S : Sig} {Γ : ECtx} {t φ w : ETerm} {v : Nat}
 /-- `epsBool := eps 0 uBool ∣btrue∣ : ElU uBool`. -/
 def epsBool : ETerm := .app (.app (.eps 0) .uBool) (.truncIn .btrue)
 
-/-- Concrete parameterless inductive `data Bad : Type 0 where mk : epsBool ≡ epsBool → Bad`. -/
+/-- Concrete parameterless inductive
+    `data Bad : Type 0 where mk : Path Bool epsBool btrue → Bad`.
+    Its inhabitation is genuinely choice-dependent: inhabited when `eps 0 uBool ∣btrue∣ = btrue`
+    and empty when `eps 0 uBool ∣btrue∣ = bfalse`. -/
 def badDecl : IndDecl :=
   { name     := 0
   , level    := 0
-  , ctorType := .pi (.path (.ElU .uBool) epsBool epsBool) (.indTy 0) }
+  , ctorType := .pi (.path (.ElU .uBool) epsBool .btrue) (.indTy 0) }
 
 def badSig : Sig := [badDecl]
 
@@ -2255,33 +2258,33 @@ mutual
                            (max (convMaxLevel c1) (convMaxLevel c2)))
 end
 
-/-- `epsBool : ElU uBool` is derivable in `badSig` when `allowEps = true` (at level `≤ 1`). -/
-def epsBool_typed : Deriv badSig true [] epsBool (.ElU .uBool) := by
-  have hU0 : Deriv badSig true [] (.U 0) (.type 1) := .U
-  have hElU0 : Deriv badSig true [.U 0] (.ElU (.var 0)) (.type 0) := .ElU (.var rfl)
-  have hTr0 : Deriv badSig true [.U 0] (.trunc (.ElU (.var 0))) (.type 0) := .trunc hElU0
-  have hElU1 : Deriv badSig true [.trunc (.ElU (.var 0)), .U 0] (.ElU (.var 1)) (.type 0) :=
+/-- `epsBool : ElU uBool` is derivable in `badSig` (in any context `Γ`) when `allowEps = true` (at level `≤ 1`). -/
+def epsBool_typed (Γ : ECtx := []) : Deriv badSig true Γ epsBool (.ElU .uBool) := by
+  have hU0 : Deriv badSig true Γ (.U 0) (.type 1) := .U
+  have hElU0 : Deriv badSig true (.U 0 :: Γ) (.ElU (.var 0)) (.type 0) := .ElU (.var rfl)
+  have hTr0 : Deriv badSig true (.U 0 :: Γ) (.trunc (.ElU (.var 0))) (.type 0) := .trunc hElU0
+  have hElU1 : Deriv badSig true (.trunc (.ElU (.var 0)) :: .U 0 :: Γ) (.ElU (.var 1)) (.type 0) :=
     .ElU (.var rfl)
-  have hBody : Deriv badSig true [.U 0]
+  have hBody : Deriv badSig true (.U 0 :: Γ)
       (.pi (.trunc (.ElU (.var 0))) (.ElU (.var 1))) (.type 0) :=
     .pi hTr0 hElU1
-  have hApp1 : Deriv badSig true [] (.app (.eps 0) .uBool)
+  have hApp1 : Deriv badSig true Γ (.app (.eps 0) .uBool)
       (.pi (.trunc (.ElU .uBool)) (.ElU .uBool)) :=
     .app hU0 hBody (.eps rfl) .uBool
-  have hBoolTy : Deriv badSig true [] (.ElU .uBool) (.type 0) := .ElU .uBool
-  have hTrBool : Deriv badSig true [] (.trunc (.ElU .uBool)) (.type 0) := .trunc hBoolTy
-  have hCod : Deriv badSig true [.trunc (.ElU .uBool)] (.ElU .uBool) (.type 0) := .ElU .uBool
-  have hArg : Deriv badSig true [] (.truncIn .btrue) (.trunc (.ElU .uBool)) :=
+  have hBoolTy : Deriv badSig true Γ (.ElU .uBool) (.type 0) := .ElU .uBool
+  have hTrBool : Deriv badSig true Γ (.trunc (.ElU .uBool)) (.type 0) := .trunc hBoolTy
+  have hCod : Deriv badSig true (.trunc (.ElU .uBool) :: Γ) (.ElU .uBool) (.type 0) := .ElU .uBool
+  have hArg : Deriv badSig true Γ (.truncIn .btrue) (.trunc (.ElU .uBool)) :=
     .truncIn hBoolTy .btrue
   exact .app hTrBool hCod hApp1 hArg
 
-def badDecl_ctorType_typed : Deriv badSig true [] badDecl.ctorType (.type 0) :=
-  .pi (.path (.ElU .uBool) epsBool_typed epsBool_typed) (.indTy badDecl (List.Mem.head _))
+def badDecl_ctorType_typed (Γ : ECtx := []) : Deriv badSig true Γ badDecl.ctorType (.type 0) :=
+  .pi (.path (.ElU .uBool) (epsBool_typed Γ) .btrue) (.indTy badDecl (List.Mem.head _))
 
 def badSig_wf_true : WfSig badSig true := by
   intro d hd
   by_cases h : d = badDecl
-  · subst h; exact badDecl_ctorType_typed
+  · subst h; exact badDecl_ctorType_typed []
   · exact False.elim (by cases hd with | head => exact h rfl | tail _ h' => cases h')
 
 /-- `badSig` is NOT well-formed without `eps`, and `indCtor 0` is untypable in
@@ -2312,43 +2315,49 @@ theorem badCtor_untypable_without_eps {Γ : ECtx} {A : ETerm} :
     ¬ Nonempty (Deriv badSig false Γ (.indCtor 0) A) :=
   fun ⟨d⟩ => badCtor_untypable_aux d rfl
 
-/-- `badProp` IS provable when `allowEps = true` (with finite footprint `[0]` and max level `1`)! -/
-def badProofTerm : ETerm :=
-  .truncIn (.app (.indCtor 0) (.refl (.ElU .uBool) epsBool))
+/-- Condition asserting that `eps 0` chooses `btrue` on `Bool`. -/
+def badCond : ETerm := .path (.ElU .uBool) epsBool .btrue
 
-def badProof : Deriv badSig true [] badProofTerm badProp := by
-  have hPathTy : Deriv badSig true [] (.path (.ElU .uBool) epsBool epsBool) (.type 0) :=
-    .path (.ElU .uBool) epsBool_typed epsBool_typed
-  have hInd : Deriv badSig true [.path (.ElU .uBool) epsBool epsBool] (.indTy 0) (.type 0) :=
+/-- Under `epsBool = btrue`, `badProp := ∥ Bad ∥₁` is derivable in `badSig` with `allowEps = true`
+    (finite footprint `[0]`, max level `≤ 1`). -/
+def badProofTerm : ETerm :=
+  .truncIn (.app (.indCtor 0) (.var 0))
+
+def badProof : Deriv badSig true [badCond] badProofTerm badProp := by
+  have hPathTy : Deriv badSig true [badCond] (.path (.ElU .uBool) epsBool .btrue) (.type 0) :=
+    .path (.ElU .uBool) (epsBool_typed [badCond]) .btrue
+  have hInd : Deriv badSig true [.path (.ElU .uBool) epsBool .btrue, badCond] (.indTy 0) (.type 0) :=
     .indTy badDecl (List.Mem.head _)
-  have hCtor : Deriv badSig true [] (.indCtor 0) badDecl.ctorType :=
-    .indCtor badDecl (List.Mem.head _) badDecl_ctorType_typed
-  have hRefl : Deriv badSig true [] (.refl (.ElU .uBool) epsBool)
-      (.path (.ElU .uBool) epsBool epsBool) :=
-    .refl (.ElU .uBool) epsBool_typed
-  have hBad : Deriv badSig true [] (.app (.indCtor 0) (.refl (.ElU .uBool) epsBool)) (.indTy 0) :=
-    .app hPathTy hInd hCtor hRefl
+  have hCtor : Deriv badSig true [badCond] (.indCtor 0) badDecl.ctorType :=
+    .indCtor badDecl (List.Mem.head _) (badDecl_ctorType_typed [])
+  have hVar : Deriv badSig true [badCond] (.var 0) (.path (.ElU .uBool) epsBool .btrue) :=
+    .var (by rfl)
+  have hBad : Deriv badSig true [badCond] (.app (.indCtor 0) (.var 0)) (.indTy 0) :=
+    .app hPathTy hInd hCtor hVar
   exact .truncIn (.indTy badDecl (List.Mem.head _)) hBad
 
 theorem badProof_maxLevel_le_one : derivMaxLevel badProof ≤ 1 := by
-  decide
+  decide +kernel
 
-/-! ### ZFC Soundness Model of `Deriv badSig false` (at levels `≤ 1`)
+/-! ### Two ZFC Soundness Models `ℳ_true` and `ℳ_false` of `Deriv badSig allowEps` (at levels `≤ 1`)
 
-We interpret `Deriv badSig false` (with `derivMaxLevel ≤ 1`, covering `Type 0 : Type 1`,
-`U 0 : Type 1`, `EpsTy 0 : Type 1`, `epsExists 0 : trunc (EpsTy 0)`, and `indTy 0 : Type 0`)
-into `NonConservativity.W := IterSet.V.{1}`:
-- `type 0` ↦ `vType0` (all small sets from `V.{0}`),
-- `U 0` ↦ `vType0` (small iterative sets!), `ElU A` ↦ `A`,
-- `uBool` ↦ `{v0, v1}`, `btrue` ↦ `v1`, `bfalse` ↦ `v0`,
-- `omega` ↦ `{v0, v1}`, `El p` ↦ `vPrfSet p`,
-- `indTy 0` ↦ `V.empty` (EMPTY!),
-- `trunc A` ↦ `vPrfSet (if ∃ x, V.mem x A then v1 else v0)`,
-- `path A a b` ↦ `vPrfSet (if a = b then v1 else v0)`,
-- `epsExists 0` ↦ `v0` (sound because `EpsTy 0` is inhabited via `Classical.choice`!).
+We interpret `Deriv badSig allowEps` (for BOTH `allowEps = true` and `allowEps = false`,
+with `derivMaxLevel ≤ 1`) into `NonConservativity.W := IterSet.V.{1}`, parameterized by
+`chooseTrue : Bool`:
+- `eps 0` ↦ `epsChoice chooseTrue`, which returns `v1` (`btrue`) on `vBoolSet` when
+  `chooseTrue = true`, and `v0` (`bfalse`) on `vBoolSet` when `chooseTrue = false`,
+  and uses `Classical.choose` on all other inhabited small sets;
+- `indTy 0` (`Bad`) ↦ `if chooseTrue then vUnitSet else V.empty`;
+- `indCtor 0` (`mk`) ↦ `vFun (ePath v1 v1) (fun _ => v0)` when `chooseTrue = true`
+  (sound since `evalE true ρ epsBool = v1`), and `vFun (ePath v0 v1) (fun _ => V.empty)`
+  when `chooseTrue = false` (vacuously sound since `evalE false ρ epsBool = v0 ≠ v1`!).
 
-Notice that `indCtor` is impossible in `Deriv badSig false`, so `indTy 0` stays strictly
-empty and `badProp := trunc (indTy 0)` evaluates to `V.empty`!
+Thus BOTH `ℳ_true` and `ℳ_false` validate `Deriv badSig true` (at level `≤ 1`), while:
+- `ℳ_true  ⊨ ∥ Bad ∥₁` (inhabited by `v0`),
+- `ℳ_false ⊨ ¬ ∥ Bad ∥₁` (empty!).
+This proves `∥ Bad ∥₁` is genuinely choice-dependent (neither provable nor refutable
+in `Deriv badSig true` or `Deriv badSig false` at level `≤ 1`, and inhabited iff
+`eps 0 uBool ∣btrue∣ = btrue`).
 -/
 
 section BadModel
@@ -2411,104 +2420,121 @@ theorem mem_ePath_iff {a b x : W} :
 theorem smallSet_ePath (a b : W) : SmallSet (ePath a b) :=
   smallSet_prf _
 
-/-- Total denotational evaluator for `ETerm` in `W := IterSet.V.{1}` (no tags needed). -/
-noncomputable def evalE (ρ : Nat → W) : ETerm → W
+/-- Choice function `eps 0` parameterized by its value on `Bool`:
+    `v1` (`btrue`) when `ct = true`, `v0` (`bfalse`) when `ct = false`. -/
+noncomputable def epsChoice (ct : Bool) : W :=
+  vFun eType0 (fun A => vFun (eTrunc A) (fun _ =>
+    letI := Classical.propDecidable
+    if A = vBoolSet then (match ct with | true => v1 | false => v0)
+    else if h : ∃ x, V.mem x A then Classical.choose h else V.empty))
+
+/-- Total denotational evaluator for `ETerm` in `W := IterSet.V.{1}`, parameterized by
+    `ct : Bool` (`ct = true` models `ℳ_true` where `epsBool = btrue` and `Bad = {v0}`;
+    `ct = false` models `ℳ_false` where `epsBool = bfalse` and `Bad = ∅`). -/
+noncomputable def evalE (ct : Bool) (ρ : Nat → W) : ETerm → W
   | .var x => ρ x
   | .type 0 => eType0
   | .type _ => V.empty
   | .U 0 => eType0
   | .U _ => V.empty
-  | .ElU A => evalE ρ A
+  | .ElU A => evalE ct ρ A
   | .omega => vPropSet
-  | .El p => vPrfSet (evalE ρ p)
+  | .El p => vPrfSet (evalE ct ρ p)
   | .uBool => vBoolSet
   | .btrue => v1
   | .bfalse => v0
-  | .pi A B => vPi (evalE ρ A) (fun x => evalE (envCons x ρ) B)
-  | .lam A b => vFun (evalE ρ A) (fun x => evalE (envCons x ρ) b)
-  | .app f a => vApp (evalE ρ f) (evalE ρ a)
-  | .sigma A B => vSigma (evalE ρ A) (fun x => evalE (envCons x ρ) B)
-  | .pair a b => kpair (evalE ρ a) (evalE ρ b)
-  | .fst p => kFst (evalE ρ p)
-  | .snd p => kSnd (evalE ρ p)
-  | .path _ a b => ePath (evalE ρ a) (evalE ρ b)
+  | .pi A B => vPi (evalE ct ρ A) (fun x => evalE ct (envCons x ρ) B)
+  | .lam A b => vFun (evalE ct ρ A) (fun x => evalE ct (envCons x ρ) b)
+  | .app f a => vApp (evalE ct ρ f) (evalE ct ρ a)
+  | .sigma A B => vSigma (evalE ct ρ A) (fun x => evalE ct (envCons x ρ) B)
+  | .pair a b => kpair (evalE ct ρ a) (evalE ct ρ b)
+  | .fst p => kFst (evalE ct ρ p)
+  | .snd p => kSnd (evalE ct ρ p)
+  | .path _ a b => ePath (evalE ct ρ a) (evalE ct ρ b)
   | .refl _ _ => v0
-  | .transport _ _ _ _ _ u => evalE ρ u
-  | .trunc A => eTrunc (evalE ρ A)
+  | .transport _ _ _ _ _ u => evalE ct ρ u
+  | .trunc A => eTrunc (evalE ct ρ A)
   | .truncIn _ => v0
-  | .truncIsProp A => vFun (eTrunc (evalE ρ A)) (fun _ => vFun (eTrunc (evalE ρ A)) (fun _ => v0))
+  | .truncIsProp A => vFun (eTrunc (evalE ct ρ A)) (fun _ => vFun (eTrunc (evalE ct ρ A)) (fun _ => v0))
   | .truncElim A _ _ f _ =>
       letI := Classical.propDecidable
-      if h : ∃ a, V.mem a (evalE ρ A) then vApp (evalE ρ f) (Classical.choose h) else V.empty
+      if h : ∃ a, V.mem a (evalE ct ρ A) then vApp (evalE ct ρ f) (Classical.choose h) else V.empty
+  | .eps 0 => epsChoice ct
   | .eps _ => V.empty
   | .epsExists _ => v0
+  | .indTy 0 => if ct then vUnitSet else V.empty
   | .indTy _ => V.empty
+  | .indCtor 0 => if ct then vFun (ePath v1 v1) (fun _ => v0) else vFun (ePath v0 v1) (fun _ => V.empty)
   | .indCtor _ => V.empty
 
-theorem evalE_ext {ρ₁ ρ₂ : Nat → W} (h : ∀ x, ρ₁ x = ρ₂ x) :
-    ∀ t, evalE ρ₁ t = evalE ρ₂ t
+theorem evalE_ext (ct : Bool) {ρ₁ ρ₂ : Nat → W} (h : ∀ x, ρ₁ x = ρ₂ x) :
+    ∀ t, evalE ct ρ₁ t = evalE ct ρ₂ t
   | .var x => h x
   | .type u => by cases u <;> rfl
   | .U ℓ => by cases ℓ <;> rfl
-  | .omega | .uBool | .btrue | .bfalse | .refl _ _ | .truncIn _
-  | .eps _ | .epsExists _ | .indTy _ | .indCtor _ => rfl
-  | .ElU A => evalE_ext h A
-  | .El p => congrArg vPrfSet (evalE_ext h p)
+  | .omega | .uBool | .btrue | .bfalse | .refl _ _ | .truncIn _ | .epsExists _ => rfl
+  | .eps ℓ => by cases ℓ <;> rfl
+  | .indTy n => by cases n <;> rfl
+  | .indCtor n => by cases n <;> rfl
+  | .ElU A => evalE_ext ct h A
+  | .El p => congrArg vPrfSet (evalE_ext ct h p)
   | .pi A B => by
       dsimp only [evalE]
-      rw [evalE_ext h A]
+      rw [evalE_ext ct h A]
       apply vPi_ext; intro x _
-      apply evalE_ext; intro n; cases n with | zero => rfl | succ k => exact h k
+      apply evalE_ext ct; intro n; cases n with | zero => rfl | succ k => exact h k
   | .lam A b => by
       dsimp only [evalE]
-      rw [evalE_ext h A]
-      have hb : (fun x => evalE (envCons x ρ₁) b) = (fun x => evalE (envCons x ρ₂) b) :=
-        funext fun x => evalE_ext (ρ₁ := envCons x ρ₁) (ρ₂ := envCons x ρ₂)
+      rw [evalE_ext ct h A]
+      have hb : (fun x => evalE ct (envCons x ρ₁) b) = (fun x => evalE ct (envCons x ρ₂) b) :=
+        funext fun x => evalE_ext ct (ρ₁ := envCons x ρ₁) (ρ₂ := envCons x ρ₂)
           (fun | 0 => rfl | n + 1 => h n) b
       rw [hb]
-  | .app f a => congrArg₂ vApp (evalE_ext h f) (evalE_ext h a)
+  | .app f a => congrArg₂ vApp (evalE_ext ct h f) (evalE_ext ct h a)
   | .sigma A B => by
       dsimp only [evalE]
-      rw [evalE_ext h A]
+      rw [evalE_ext ct h A]
       apply vSigma_ext; intro x _
-      apply evalE_ext; intro n; cases n with | zero => rfl | succ k => exact h k
-  | .pair a b => congrArg₂ kpair (evalE_ext h a) (evalE_ext h b)
-  | .fst p => congrArg kFst (evalE_ext h p)
-  | .snd p => congrArg kSnd (evalE_ext h p)
-  | .path _ a b => congrArg₂ ePath (evalE_ext h a) (evalE_ext h b)
-  | .transport _ _ _ _ _ u => evalE_ext h u
-  | .trunc A => congrArg eTrunc (evalE_ext h A)
+      apply evalE_ext ct; intro n; cases n with | zero => rfl | succ k => exact h k
+  | .pair a b => congrArg₂ kpair (evalE_ext ct h a) (evalE_ext ct h b)
+  | .fst p => congrArg kFst (evalE_ext ct h p)
+  | .snd p => congrArg kSnd (evalE_ext ct h p)
+  | .path _ a b => congrArg₂ ePath (evalE_ext ct h a) (evalE_ext ct h b)
+  | .transport _ _ _ _ _ u => evalE_ext ct h u
+  | .trunc A => congrArg eTrunc (evalE_ext ct h A)
   | .truncIsProp A => by
-      dsimp only [evalE]; rw [evalE_ext h A]
+      dsimp only [evalE]; rw [evalE_ext ct h A]
   | .truncElim A _ _ f _ => by
-      dsimp only [evalE]; rw [evalE_ext h A, evalE_ext h f]
+      dsimp only [evalE]; rw [evalE_ext ct h A, evalE_ext ct h f]
 
-theorem evalE_ren (σ : Nat → Nat) :
-    ∀ (t : ETerm) (ρ : Nat → W), evalE ρ (ren σ t) = evalE (fun x => ρ (σ x)) t := by
+theorem evalE_ren (ct : Bool) (σ : Nat → Nat) :
+    ∀ (t : ETerm) (ρ : Nat → W), evalE ct ρ (ren σ t) = evalE ct (fun x => ρ (σ x)) t := by
   intro t
   induction t generalizing σ with
   | var x => intro ρ; rfl
   | type u => intro _; cases u <;> rfl
   | U ℓ => intro _; cases ℓ <;> rfl
-  | omega | uBool | btrue | bfalse | refl _ _ | truncIn _
-  | eps _ | epsExists _ | indTy _ | indCtor _ => intro _; rfl
+  | omega | uBool | btrue | bfalse | refl _ _ | truncIn _ | epsExists _ => intro _; rfl
+  | eps ℓ => intro _; cases ℓ <;> rfl
+  | indTy n => intro _; cases n <;> rfl
+  | indCtor n => intro _; cases n <;> rfl
   | ElU A ih => intro ρ; exact ih σ ρ
   | El p ih => intro ρ; exact congrArg vPrfSet (ih σ ρ)
   | pi A B ihA ihB =>
     intro ρ; dsimp only [ren, evalE]; rw [ihA]
     apply vPi_ext; intro x _
-    rw [ihB]; apply evalE_ext; intro n; cases n <;> rfl
+    rw [ihB]; apply evalE_ext ct; intro n; cases n <;> rfl
   | lam A b ihA ihb =>
     intro ρ; dsimp only [ren, evalE]; rw [ihA]
-    have hb : (fun x => evalE (envCons x ρ) (ren (liftRen σ) b)) =
-        (fun x => evalE (envCons x (fun y => ρ (σ y))) b) := funext fun x => by
-      rw [ihb]; apply evalE_ext; intro n; cases n <;> rfl
+    have hb : (fun x => evalE ct (envCons x ρ) (ren (liftRen σ) b)) =
+        (fun x => evalE ct (envCons x (fun y => ρ (σ y))) b) := funext fun x => by
+      rw [ihb]; apply evalE_ext ct; intro n; cases n <;> rfl
     rw [hb]
   | app f a ihf iha => intro ρ; exact congrArg₂ vApp (ihf σ ρ) (iha σ ρ)
   | sigma A B ihA ihB =>
     intro ρ; dsimp only [ren, evalE]; rw [ihA]
     apply vSigma_ext; intro x _
-    rw [ihB]; apply evalE_ext; intro n; cases n <;> rfl
+    rw [ihB]; apply evalE_ext ct; intro n; cases n <;> rfl
   | pair a b iha ihb => intro ρ; exact congrArg₂ kpair (iha σ ρ) (ihb σ ρ)
   | fst p ih => intro ρ; exact congrArg kFst (ih σ ρ)
   | snd p ih => intro ρ; exact congrArg kSnd (ih σ ρ)
@@ -2519,36 +2545,38 @@ theorem evalE_ren (σ : Nat → Nat) :
   | truncElim A _ _ f _ ihA _ _ ihf _ =>
     intro ρ; dsimp only [ren, evalE]; rw [ihA, ihf]
 
-theorem evalE_shift (x : W) (ρ : Nat → W) (t : ETerm) :
-    evalE (envCons x ρ) (shift t) = evalE ρ t := by
+theorem evalE_shift (ct : Bool) (x : W) (ρ : Nat → W) (t : ETerm) :
+    evalE ct (envCons x ρ) (shift t) = evalE ct ρ t := by
   dsimp only [shift]; rw [evalE_ren]; rfl
 
-theorem evalE_subst (σ : Nat → ETerm) :
-    ∀ (t : ETerm) (ρ : Nat → W), evalE ρ (subst σ t) = evalE (fun x => evalE ρ (σ x)) t := by
+theorem evalE_subst (ct : Bool) (σ : Nat → ETerm) :
+    ∀ (t : ETerm) (ρ : Nat → W), evalE ct ρ (subst σ t) = evalE ct (fun x => evalE ct ρ (σ x)) t := by
   intro t
   induction t generalizing σ with
   | var x => intro ρ; rfl
   | type u => intro _; cases u <;> rfl
   | U ℓ => intro _; cases ℓ <;> rfl
-  | omega | uBool | btrue | bfalse | refl _ _ | truncIn _
-  | eps _ | epsExists _ | indTy _ | indCtor _ => intro _; rfl
+  | omega | uBool | btrue | bfalse | refl _ _ | truncIn _ | epsExists _ => intro _; rfl
+  | eps ℓ => intro _; cases ℓ <;> rfl
+  | indTy n => intro _; cases n <;> rfl
+  | indCtor n => intro _; cases n <;> rfl
   | ElU A ih => intro ρ; exact ih σ ρ
   | El p ih => intro ρ; exact congrArg vPrfSet (ih σ ρ)
   | pi A B ihA ihB =>
     intro ρ; dsimp only [subst, evalE]; rw [ihA]
     apply vPi_ext; intro x _
-    rw [ihB]; apply evalE_ext; intro n; cases n with | zero => rfl | succ k => exact evalE_shift x ρ (σ k)
+    rw [ihB]; apply evalE_ext ct; intro n; cases n with | zero => rfl | succ k => exact evalE_shift ct x ρ (σ k)
   | lam A b ihA ihb =>
     intro ρ; dsimp only [subst, evalE]; rw [ihA]
-    have hb : (fun x => evalE (envCons x ρ) (subst (liftSub σ) b)) =
-        (fun x => evalE (envCons x (fun y => evalE ρ (σ y))) b) := funext fun x => by
-      rw [ihb]; apply evalE_ext; intro n; cases n with | zero => rfl | succ k => exact evalE_shift x ρ (σ k)
+    have hb : (fun x => evalE ct (envCons x ρ) (subst (liftSub σ) b)) =
+        (fun x => evalE ct (envCons x (fun y => evalE ct ρ (σ y))) b) := funext fun x => by
+      rw [ihb]; apply evalE_ext ct; intro n; cases n with | zero => rfl | succ k => exact evalE_shift ct x ρ (σ k)
     rw [hb]
   | app f a ihf iha => intro ρ; exact congrArg₂ vApp (ihf σ ρ) (iha σ ρ)
   | sigma A B ihA ihB =>
     intro ρ; dsimp only [subst, evalE]; rw [ihA]
     apply vSigma_ext; intro x _
-    rw [ihB]; apply evalE_ext; intro n; cases n with | zero => rfl | succ k => exact evalE_shift x ρ (σ k)
+    rw [ihB]; apply evalE_ext ct; intro n; cases n with | zero => rfl | succ k => exact evalE_shift ct x ρ (σ k)
   | pair a b iha ihb => intro ρ; exact congrArg₂ kpair (iha σ ρ) (ihb σ ρ)
   | fst p ih => intro ρ; exact congrArg kFst (ih σ ρ)
   | snd p ih => intro ρ; exact congrArg kSnd (ih σ ρ)
@@ -2559,36 +2587,36 @@ theorem evalE_subst (σ : Nat → ETerm) :
   | truncElim A _ _ f _ ihA _ _ ihf _ =>
     intro ρ; dsimp only [subst, evalE]; rw [ihA, ihf]
 
-theorem evalE_subst0 (ρ : Nat → W) (a t : ETerm) :
-    evalE ρ (subst0 a t) = evalE (envCons (evalE ρ a) ρ) t := by
+theorem evalE_subst0 (ct : Bool) (ρ : Nat → W) (a t : ETerm) :
+    evalE ct ρ (subst0 a t) = evalE ct (envCons (evalE ct ρ a) ρ) t := by
   dsimp only [subst0]; rw [evalE_subst]
-  apply evalE_ext; intro n; cases n <;> rfl
+  apply evalE_ext ct; intro n; cases n <;> rfl
 
-/-- Semantic membership for `Deriv badSig false` at levels `≤ 1`:
+/-- Semantic membership for `Deriv badSig allowEps` at levels `≤ 1` in model `ℳ_ct`:
     - If `A = .type 1`, `t` can be ANY set in `W` (representing `Type 1`),
-    - Otherwise, `V.mem (evalE ρ t) (evalE ρ A)`. -/
-def EMemSem (ρ : Nat → W) (t A : ETerm) : Prop :=
-  A = .type 1 ∨ (A ≠ .type 1 ∧ V.mem (evalE ρ t) (evalE ρ A))
+    - Otherwise, `V.mem (evalE ct ρ t) (evalE ct ρ A)`. -/
+def EMemSem (ct : Bool) (ρ : Nat → W) (t A : ETerm) : Prop :=
+  A = .type 1 ∨ (A ≠ .type 1 ∧ V.mem (evalE ct ρ t) (evalE ct ρ A))
 
 def EWfCtx (Γ : ECtx) : Prop :=
   ∀ x A, lookup Γ x = some A → A ≠ .type 1
 
-def EEnvOk (ρ : Nat → W) (Γ : ECtx) : Prop :=
-  ∀ x A, lookup Γ x = some A → V.mem (ρ x) (evalE ρ A)
+def EEnvOk (ct : Bool) (ρ : Nat → W) (Γ : ECtx) : Prop :=
+  ∀ x A, lookup Γ x = some A → V.mem (ρ x) (evalE ct ρ A)
 
-theorem eMemSem_mk {ρ t A} (h : V.mem (evalE ρ t) (evalE ρ A)) : EMemSem ρ t A := by
+theorem eMemSem_mk {ct ρ t A} (h : V.mem (evalE ct ρ t) (evalE ct ρ A)) : EMemSem ct ρ t A := by
   by_cases h1 : A = .type 1
   · exact Or.inl h1
   · exact Or.inr ⟨h1, h⟩
 
-theorem eMemSem_of_ne {ρ t A} (hne : A ≠ .type 1) (h : EMemSem ρ t A) :
-    V.mem (evalE ρ t) (evalE ρ A) := by
+theorem eMemSem_of_ne {ct ρ t A} (hne : A ≠ .type 1) (h : EMemSem ct ρ t A) :
+    V.mem (evalE ct ρ t) (evalE ct ρ A) := by
   rcases h with rfl | ⟨_, hm⟩
   · exact False.elim (hne rfl)
   · exact hm
 
-theorem eMemSem_small {ρ t u} (_hu : u ≤ 1) (h : EMemSem ρ t (.type u)) (hu0 : u = 0) :
-    SmallSet (evalE ρ t) := by
+theorem eMemSem_small {ct ρ t u} (_hu : u ≤ 1) (h : EMemSem ct ρ t (.type u)) (hu0 : u = 0) :
+    SmallSet (evalE ct ρ t) := by
   subst hu0
   have hm := eMemSem_of_ne (by intro hc; cases hc) h
   dsimp only [evalE] at hm
@@ -2608,8 +2636,8 @@ theorem eWfCtx_cons {Γ A} (hΓ : EWfCtx Γ) (hA : A ≠ .type 1) : EWfCtx (A ::
       rw [hn] at hlook; cases hlook
       intro hc; cases B' <;> cases hc; exact hΓ n (.type 1) hn rfl
 
-theorem eEnvOk_cons {ρ Γ A x} (hρ : EEnvOk ρ Γ) (hx : V.mem x (evalE ρ A)) :
-    EEnvOk (envCons x ρ) (A :: Γ) := by
+theorem eEnvOk_cons {ct ρ Γ A x} (hρ : EEnvOk ct ρ Γ) (hx : V.mem x (evalE ct ρ A)) :
+    EEnvOk ct (envCons x ρ) (A :: Γ) := by
   intro n B hlook
   cases n with
   | zero =>
@@ -2632,7 +2660,7 @@ theorem subst0_eNe_type1 {a B : ETerm} (ha : a ≠ .type 1) (hB : B ≠ .type 1)
   | _ => cases hc
 
 mutual
-  theorem deriv_ne_type1 {Γ t A} (d : Deriv badSig false Γ t A)
+  theorem deriv_ne_type1 {allowEps : Bool} {Γ t A} (d : Deriv badSig allowEps Γ t A)
       (hlev : derivMaxLevel d ≤ 1) (hΓ : EWfCtx Γ) : t ≠ .type 1 := by
     match d with
     | .var _ =>
@@ -2650,7 +2678,7 @@ mutual
     | .eps _ | .epsExists | .indTy _ _ | .indCtor _ _ _ =>
       intro hc; cases hc
 
-  theorem conv_ne_type1 {Γ t u A} (c : ConvE badSig false Γ t u A)
+  theorem conv_ne_type1 {allowEps : Bool} {Γ t u A} (c : ConvE badSig allowEps Γ t u A)
       (hlev : convMaxLevel c ≤ 1) (hΓ : EWfCtx Γ) : t ≠ .type 1 ∧ u ≠ .type 1 := by
     match c with
     | .refl h =>
@@ -2694,25 +2722,44 @@ mutual
       exact ⟨(by intro hc; cases hc), (by intro hc; cases hc)⟩
 end
 
-/-- Helper: `EpsTy 0` is inhabited in `W` via `Classical.choice`! -/
-theorem epsTy0_inhabited (ρ : Nat → W) : ∃ f, V.mem f (evalE ρ (EpsTy 0)) := by
-  dsimp only [EpsTy, evalE]
-  refine ⟨vFun eType0 (fun A => vFun (eTrunc A) (fun _ =>
-      letI := Classical.propDecidable
-      if h : ∃ x, V.mem x A then Classical.choose h else V.empty)), ?_⟩
+/-- `epsChoice ct` is a genuine member of `EpsTy 0` for BOTH `ct = true` and `ct = false`! -/
+theorem epsChoice_mem_epsTy0 (ct : Bool) (ρ : Nat → W) :
+    V.mem (epsChoice ct) (evalE ct ρ (EpsTy 0)) := by
+  dsimp only [EpsTy, evalE, epsChoice]
   rw [mem_vPi_iff]
   refine ⟨_, fun A _ => ?_, rfl⟩
   dsimp only [envCons]
   rw [mem_vPi_iff]
   refine ⟨_, fun t ht => ?_, rfl⟩
   dsimp only [envCons]
-  have ⟨hex, _⟩ := mem_eTrunc_iff.mp ht
-  rw [dif_pos hex]
-  exact Classical.choose_spec hex
+  by_cases hB : A = vBoolSet
+  · rw [if_pos hB, hB, vBoolSet, mem_vUpair]
+    cases ct
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  · rw [if_neg hB]
+    have ⟨hex, _⟩ := mem_eTrunc_iff.mp ht
+    rw [dif_pos hex]
+    exact Classical.choose_spec hex
 
-/-- Helper: `SmallSet S` gives `EMemSem ρ t (.type u)` whenever `u ≤ 1` and `u = 0 → SmallSet (evalE ρ t)`. -/
-private theorem eMemSem_type {ρ t u} (hu : u ≤ 1) (h0 : u = 0 → SmallSet (evalE ρ t)) :
-    EMemSem ρ t (.type u) := by
+theorem epsTy0_inhabited (ct : Bool) (ρ : Nat → W) : ∃ f, V.mem f (evalE ct ρ (EpsTy 0)) :=
+  ⟨epsChoice ct, epsChoice_mem_epsTy0 ct ρ⟩
+
+/-- Exact denotation of `epsBool := eps 0 uBool ∣btrue∣` in `ℳ_ct`:
+    `v1` (`btrue`) in `ℳ_true`, and `v0` (`bfalse`) in `ℳ_false`! -/
+theorem evalE_epsBool (ct : Bool) (ρ : Nat → W) :
+    evalE ct ρ epsBool = if ct then v1 else v0 := by
+  dsimp only [epsBool, evalE, epsChoice]
+  have hBoolMem : V.mem vBoolSet eType0 := mem_eType0_iff.mpr smallSet_bool
+  rw [vApp_vFun hBoolMem]
+  have hTrMem : V.mem v0 (eTrunc vBoolSet) :=
+    mem_eTrunc_iff.mpr ⟨⟨v1, by rw [vBoolSet, mem_vUpair]; exact Or.inr rfl⟩, rfl⟩
+  rw [vApp_vFun hTrMem, if_pos rfl]
+  cases ct <;> rfl
+
+/-- Helper: `SmallSet S` gives `EMemSem ct ρ t (.type u)` whenever `u ≤ 1` and `u = 0 → SmallSet (evalE ct ρ t)`. -/
+private theorem eMemSem_type {ct ρ t u} (hu : u ≤ 1) (h0 : u = 0 → SmallSet (evalE ct ρ t)) :
+    EMemSem ct ρ t (.type u) := by
   cases u with
   | zero => exact Or.inr ⟨(by intro hc; cases hc), mem_eType0_iff.mpr (h0 rfl)⟩
   | succ k =>
@@ -2720,11 +2767,11 @@ private theorem eMemSem_type {ρ t u} (hu : u ≤ 1) (h0 : u = 0 → SmallSet (e
     | zero => exact Or.inl rfl
     | succ m => exact False.elim (Nat.not_succ_le_zero m (Nat.le_of_succ_le_succ hu))
 
-/- Soundness of `Deriv badSig false` (at levels `≤ 1`) in `W := IterSet.V.{1}`! -/
+/- Soundness of `Deriv badSig allowEps` (at levels `≤ 1`) in BOTH `ℳ_true` and `ℳ_false`! -/
 mutual
-  theorem soundness_badModel {Γ t A} (d : Deriv badSig false Γ t A)
-      (hlev : derivMaxLevel d ≤ 1) (hΓ : EWfCtx Γ) {ρ : Nat → W} (hρ : EEnvOk ρ Γ) :
-      EMemSem ρ t A := by
+  theorem soundness_badModel (ct : Bool) {allowEps : Bool} {Γ t A} (d : Deriv badSig allowEps Γ t A)
+      (hlev : derivMaxLevel d ≤ 1) (hΓ : EWfCtx Γ) {ρ : Nat → W} (hρ : EEnvOk ct ρ Γ) :
+      EMemSem ct ρ t A := by
     match d with
     | .var hlook => exact eMemSem_mk (hρ _ _ hlook)
     | .type (u := u) =>
@@ -2739,7 +2786,7 @@ mutual
       dsimp only [derivMaxLevel] at hlev
       have hℓ : ℓ ≤ 1 := Nat.le_trans (Nat.le_max_left _ _) hlev
       have hAlev : derivMaxLevel hA ≤ 1 := Nat.le_trans (Nat.le_max_right _ _) hlev
-      have hAm := soundness_badModel hA hAlev hΓ hρ
+      have hAm := soundness_badModel ct hA hAlev hΓ hρ
       apply eMemSem_type hℓ
       intro hℓ0; subst hℓ0
       have hm := eMemSem_of_ne (by intro hc; cases hc) hAm
@@ -2768,9 +2815,9 @@ mutual
       have hu0 : u = 0 := Nat.eq_zero_of_le_zero (hmax0 ▸ Nat.le_max_left u v)
       have hv0 : v = 0 := Nat.eq_zero_of_le_zero (hmax0 ▸ Nat.le_max_right u v)
       dsimp only [evalE]
-      apply smallSet_pi (eMemSem_small hu (soundness_badModel hA hAlev hΓ hρ) hu0)
+      apply smallSet_pi (eMemSem_small hu (soundness_badModel ct hA hAlev hΓ hρ) hu0)
       intro x hx
-      exact eMemSem_small hv (soundness_badModel hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx)) hv0
+      exact eMemSem_small hv (soundness_badModel ct hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx)) hv0
     | .lam (b := b) hA hB hb =>
       dsimp only [derivMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
@@ -2780,8 +2827,8 @@ mutual
       have hA_ne := deriv_ne_type1 hA hAlev hΓ
       have hB_ne := deriv_ne_type1 hB hBlev (eWfCtx_cons hΓ hA_ne)
       apply eMemSem_mk; dsimp only [evalE]; rw [mem_vPi_iff]
-      refine ⟨fun x => evalE (envCons x ρ) b, fun x hx => ?_, rfl⟩
-      exact eMemSem_of_ne hB_ne (soundness_badModel hb hblev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx))
+      refine ⟨fun x => evalE ct (envCons x ρ) b, fun x hx => ?_, rfl⟩
+      exact eMemSem_of_ne hB_ne (soundness_badModel ct hb hblev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx))
     | .app hA _ hf ha =>
       dsimp only [derivMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
@@ -2789,8 +2836,8 @@ mutual
       have hflev := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) h1)
       have halev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) h1)
       have hA_ne := deriv_ne_type1 hA hAlev hΓ
-      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hf hflev hΓ hρ)
-      have ham := eMemSem_of_ne hA_ne (soundness_badModel ha halev hΓ hρ)
+      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hf hflev hΓ hρ)
+      have ham := eMemSem_of_ne hA_ne (soundness_badModel ct ha halev hΓ hρ)
       dsimp only [evalE] at hfm; rw [mem_vPi_iff] at hfm
       rcases hfm with ⟨g, hg, hfeq⟩
       apply eMemSem_mk; dsimp only [evalE]; rw [hfeq, vApp_vFun ham, evalE_subst0]
@@ -2808,9 +2855,9 @@ mutual
       have hu0 : u = 0 := Nat.eq_zero_of_le_zero (hmax0 ▸ Nat.le_max_left u v)
       have hv0 : v = 0 := Nat.eq_zero_of_le_zero (hmax0 ▸ Nat.le_max_right u v)
       dsimp only [evalE]
-      apply smallSet_sigma (eMemSem_small hu (soundness_badModel hA hAlev hΓ hρ) hu0)
+      apply smallSet_sigma (eMemSem_small hu (soundness_badModel ct hA hAlev hΓ hρ) hu0)
       intro x hx
-      exact eMemSem_small hv (soundness_badModel hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx)) hv0
+      exact eMemSem_small hv (soundness_badModel ct hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ hx)) hv0
     | .pair hA hB ha hb =>
       dsimp only [derivMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
@@ -2821,22 +2868,22 @@ mutual
       have hA_ne := deriv_ne_type1 hA hAlev hΓ
       have hB_ne := deriv_ne_type1 hB hBlev (eWfCtx_cons hΓ hA_ne)
       have ha_ne := deriv_ne_type1 ha halev hΓ
-      have ham := eMemSem_of_ne hA_ne (soundness_badModel ha halev hΓ hρ)
-      have hbm := eMemSem_of_ne (subst0_eNe_type1 ha_ne hB_ne) (soundness_badModel hb hblev hΓ hρ)
+      have ham := eMemSem_of_ne hA_ne (soundness_badModel ct ha halev hΓ hρ)
+      have hbm := eMemSem_of_ne (subst0_eNe_type1 ha_ne hB_ne) (soundness_badModel ct hb hblev hΓ hρ)
       rw [evalE_subst0] at hbm
       apply eMemSem_mk; dsimp only [evalE]; rw [mem_vSigma_iff]
       exact ⟨_, _, ham, hbm, rfl⟩
     | .fst _ _ hp =>
       dsimp only [derivMaxLevel] at hlev
       have hplev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev))
-      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hp hplev hΓ hρ)
+      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hp hplev hΓ hρ)
       dsimp only [evalE] at hpm; rw [mem_vSigma_iff] at hpm
       rcases hpm with ⟨a, b, ha, _, hpeq⟩
       apply eMemSem_mk; dsimp only [evalE]; rw [hpeq, kFst_kpair]; exact ha
     | .snd _ _ hp =>
       dsimp only [derivMaxLevel] at hlev
       have hplev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev))
-      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hp hplev hΓ hρ)
+      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hp hplev hΓ hρ)
       dsimp only [evalE] at hpm; rw [mem_vSigma_iff] at hpm
       rcases hpm with ⟨a, b, _, hb, hpeq⟩
       apply eMemSem_mk; dsimp only [evalE]; rw [hpeq, kSnd_kpair, evalE_subst0]
@@ -2859,10 +2906,10 @@ mutual
       have hA_ne := deriv_ne_type1 hA hAlev hΓ
       have hP_ne := deriv_ne_type1 hP hPlev (eWfCtx_cons hΓ hA_ne)
       have ha_ne := deriv_ne_type1 ha halev hΓ
-      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hp hplev hΓ hρ)
+      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hp hplev hΓ hρ)
       dsimp only [evalE] at hpm
       have heq := (mem_ePath_iff.mp hpm).1
-      have hum := eMemSem_of_ne (subst0_eNe_type1 ha_ne hP_ne) (soundness_badModel hu hulev hΓ hρ)
+      have hum := eMemSem_of_ne (subst0_eNe_type1 ha_ne hP_ne) (soundness_badModel ct hu hulev hΓ hρ)
       apply eMemSem_mk; dsimp only [evalE]
       rw [evalE_subst0] at hum ⊢; rw [← heq]; exact hum
     | .trunc (u := u) _ =>
@@ -2874,7 +2921,7 @@ mutual
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
       have hAlev := Nat.le_trans (Nat.le_max_left _ _) h1
       have halev := Nat.le_trans (Nat.le_max_right _ _) h1
-      have ham := eMemSem_of_ne (deriv_ne_type1 hA hAlev hΓ) (soundness_badModel ha halev hΓ hρ)
+      have ham := eMemSem_of_ne (deriv_ne_type1 hA hAlev hΓ) (soundness_badModel ct ha halev hΓ hρ)
       apply eMemSem_mk; dsimp only [evalE]; exact mem_eTrunc_iff.mpr ⟨⟨_, ham⟩, rfl⟩
     | .truncIsProp _ =>
       apply eMemSem_mk
@@ -2891,32 +2938,51 @@ mutual
       have h2 := Nat.le_trans (Nat.le_max_right _ _) h1
       have hflev := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) h2)
       have htlev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) h2)
-      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hf hflev hΓ hρ)
-      have htm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ht htlev hΓ hρ)
+      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hf hflev hΓ hρ)
+      have htm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct ht htlev hΓ hρ)
       dsimp only [evalE] at hfm htm
       rw [mem_vPi_iff] at hfm
       rcases hfm with ⟨g, hg, hfeq⟩
-      have hex : ∃ a, V.mem a (evalE ρ A) := (mem_eTrunc_iff.mp htm).1
+      have hex : ∃ a, V.mem a (evalE ct ρ A) := (mem_eTrunc_iff.mp htm).1
       apply eMemSem_mk; dsimp only [evalE]
       rw [dif_pos hex, hfeq, vApp_vFun (Classical.choose_spec hex)]
       have hres := hg _ (Classical.choose_spec hex)
       rw [evalE_shift] at hres; exact hres
-    | .eps h => cases h
+    | .eps (ℓ := ℓ) _ =>
+      dsimp only [derivMaxLevel] at hlev
+      have hℓ0 : ℓ = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_succ_le_succ hlev)
+      subst hℓ0
+      apply eMemSem_mk; dsimp only [evalE]
+      exact epsChoice_mem_epsTy0 ct ρ
     | .epsExists (ℓ := ℓ) =>
       dsimp only [derivMaxLevel] at hlev
       have hℓ0 : ℓ = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_succ_le_succ hlev)
       subst hℓ0
       apply eMemSem_mk; dsimp only [evalE]
-      exact mem_eTrunc_iff.mpr ⟨epsTy0_inhabited ρ, rfl⟩
+      exact mem_eTrunc_iff.mpr ⟨epsTy0_inhabited ct ρ, rfl⟩
     | .indTy d hmem =>
       cases hmem with
       | head =>
         apply eMemSem_type (Nat.zero_le 1)
-        intro _; dsimp only [evalE]; exact smallSet_empty
+        intro _; dsimp only [evalE]
+        cases ct
+        · exact smallSet_empty
+        · exact smallSet_unit
       | tail _ h => cases h
-    | .indCtor d hmem hctor =>
+    | .indCtor d hmem _ =>
       cases hmem with
-      | head => exact False.elim (badDecl_not_epsFree (deriv_false_epsFree hctor trivial).1)
+      | head =>
+        apply eMemSem_mk
+        dsimp only [badDecl, evalE]
+        rw [evalE_epsBool]
+        cases ct
+        · rw [if_neg Bool.false_ne_true, if_neg Bool.false_ne_true]
+          rw [mem_vPi_iff]
+          refine ⟨fun _ => V.empty, fun x hx => ?_, rfl⟩
+          exact False.elim (v0_ne_v1 (mem_ePath_iff.mp hx).1)
+        · rw [if_pos rfl, if_pos rfl]
+          rw [mem_vPi_iff]
+          refine ⟨fun _ => v0, fun _ _ => mem_vUnitSet.mpr rfl, rfl⟩
       | tail _ h => cases h
     | .conv ht hAB =>
       dsimp only [derivMaxLevel] at hlev
@@ -2924,34 +2990,34 @@ mutual
       have htlev := Nat.le_trans (Nat.le_max_left _ _) h1
       have hABlev := Nat.le_trans (Nat.le_max_right _ _) h1
       have ⟨hAne, _⟩ := conv_ne_type1 hAB hABlev hΓ
-      have heq := soundness_badConv hAB hABlev hΓ hρ
-      have htm := eMemSem_of_ne hAne (soundness_badModel ht htlev hΓ hρ)
+      have heq := soundness_badConv ct hAB hABlev hΓ hρ
+      have htm := eMemSem_of_ne hAne (soundness_badModel ct ht htlev hΓ hρ)
       apply eMemSem_mk; rw [← heq]; exact htm
 
-  theorem soundness_badConv {Γ t u A} (c : ConvE badSig false Γ t u A)
-      (hlev : convMaxLevel c ≤ 1) (hΓ : EWfCtx Γ) {ρ : Nat → W} (hρ : EEnvOk ρ Γ) :
-      evalE ρ t = evalE ρ u := by
+  theorem soundness_badConv (ct : Bool) {allowEps : Bool} {Γ t u A} (c : ConvE badSig allowEps Γ t u A)
+      (hlev : convMaxLevel c ≤ 1) (hΓ : EWfCtx Γ) {ρ : Nat → W} (hρ : EEnvOk ct ρ Γ) :
+      evalE ct ρ t = evalE ct ρ u := by
     match c with
     | .refl _ => rfl
-    | .symm h => exact (soundness_badConv h hlev hΓ hρ).symm
+    | .symm h => exact (soundness_badConv ct h hlev hΓ hρ).symm
     | .trans h1 h2 =>
-      exact (soundness_badConv h1 (Nat.le_trans (Nat.le_max_left _ _) hlev) hΓ hρ).trans
-            (soundness_badConv h2 (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ)
+      exact (soundness_badConv ct h1 (Nat.le_trans (Nat.le_max_left _ _) hlev) hΓ hρ).trans
+            (soundness_badConv ct h2 (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ)
     | .conv_ty h1 _ =>
-      exact soundness_badConv h1 (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev)) hΓ hρ
+      exact soundness_badConv ct h1 (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev)) hΓ hρ
     | .beta_pi hA _ _ ha =>
       dsimp only [convMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
       have hAlev := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) h1)
       have halev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) h1)
-      have ham := eMemSem_of_ne (deriv_ne_type1 hA hAlev hΓ) (soundness_badModel ha halev hΓ hρ)
+      have ham := eMemSem_of_ne (deriv_ne_type1 hA hAlev hΓ) (soundness_badModel ct ha halev hΓ hρ)
       dsimp only [evalE]; rw [vApp_vFun ham, evalE_subst0]
     | .pi_eta (f := f) _ _ hf =>
       dsimp only [convMaxLevel] at hlev
       have hflev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev))
-      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hf hflev hΓ hρ)
+      have hfm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hf hflev hΓ hρ)
       dsimp only [evalE, envCons] at hfm ⊢
-      have hshift : (fun x => vApp (evalE (envCons x ρ) (shift f)) x) = vApp (evalE ρ f) :=
+      have hshift : (fun x => vApp (evalE ct (envCons x ρ) (shift f)) x) = vApp (evalE ct ρ f) :=
         funext fun x => by rw [evalE_shift]
       rw [hshift]; exact (vFun_vApp_eta hfm).symm
     | .beta_fst _ _ _ _ => dsimp only [evalE]; exact kFst_kpair _ _
@@ -2959,7 +3025,7 @@ mutual
     | .sigma_eta _ _ hp =>
       dsimp only [convMaxLevel] at hlev
       have hplev := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev))
-      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel hp hplev hΓ hρ)
+      have hpm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel ct hp hplev hΓ hρ)
       dsimp only [evalE] at hpm ⊢; rw [mem_vSigma_iff] at hpm
       rcases hpm with ⟨a, b, _, _, hpeq⟩
       rw [hpeq, kFst_kpair, kSnd_kpair]
@@ -2969,74 +3035,117 @@ mutual
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
       have hAlev := Nat.le_trans (Nat.le_max_left _ _) h1
       have hBlev := Nat.le_trans (Nat.le_max_right _ _) h1
-      have hAeq := soundness_badConv hA hAlev hΓ hρ
+      have hAeq := soundness_badConv ct hA hAlev hΓ hρ
       have hA_ne := (conv_ne_type1 hA hAlev hΓ).1
       dsimp only [evalE]; rw [hAeq]
       apply vPi_ext; intro x hx
-      exact soundness_badConv hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ (hAeq.symm ▸ hx))
+      exact soundness_badConv ct hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ (hAeq.symm ▸ hx))
     | .cong_sigma (A := A) hA hB =>
       dsimp only [convMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) hlev
       have hAlev := Nat.le_trans (Nat.le_max_left _ _) h1
       have hBlev := Nat.le_trans (Nat.le_max_right _ _) h1
-      have hAeq := soundness_badConv hA hAlev hΓ hρ
+      have hAeq := soundness_badConv ct hA hAlev hΓ hρ
       have hA_ne := (conv_ne_type1 hA hAlev hΓ).1
       dsimp only [evalE]; rw [hAeq]
       apply vSigma_ext; intro x hx
-      exact soundness_badConv hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ (hAeq.symm ▸ hx))
+      exact soundness_badConv ct hB hBlev (eWfCtx_cons hΓ hA_ne) (eEnvOk_cons hρ (hAeq.symm ▸ hx))
     | .cong_ElU hA =>
-      exact soundness_badConv hA (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ
+      exact soundness_badConv ct hA (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ
     | .cong_path _ ha hb =>
       dsimp only [convMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev)
       have halev := Nat.le_trans (Nat.le_max_left _ _) h1
       have hblev := Nat.le_trans (Nat.le_max_right _ _) h1
       dsimp only [evalE]
-      rw [soundness_badConv ha halev hΓ hρ, soundness_badConv hb hblev hΓ hρ]
+      rw [soundness_badConv ct ha halev hΓ hρ, soundness_badConv ct hb hblev hΓ hρ]
     | .cong_trunc hA =>
       dsimp only [evalE]
-      rw [soundness_badConv hA (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ]
+      rw [soundness_badConv ct hA (Nat.le_trans (Nat.le_max_right _ _) hlev) hΓ hρ]
     | .cong_app _ _ hf ha =>
       dsimp only [convMaxLevel] at hlev
       have h1 := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hlev)
       have hflev := Nat.le_trans (Nat.le_max_left _ _) h1
       have halev := Nat.le_trans (Nat.le_max_right _ _) h1
       dsimp only [evalE]
-      rw [soundness_badConv hf hflev hΓ hρ, soundness_badConv ha halev hΓ hρ]
+      rw [soundness_badConv ct hf hflev hΓ hρ, soundness_badConv ct ha halev hΓ hρ]
 end
 
-theorem badProp_not_provable_without_eps :
-    ∀ (t' : ETerm) (d : Deriv badSig false [] t' badProp), derivMaxLevel d ≤ 1 → False := by
+/-- In `ℳ_true` (`epsBool = btrue`), `badProp := ∥ Bad ∥₁` is inhabited! -/
+theorem badProp_holds_in_M_true (ρ : Nat → W) :
+    V.mem v0 (evalE true ρ badProp) := by
+  dsimp only [badProp, evalE]
+  exact mem_eTrunc_iff.mpr ⟨⟨v0, mem_vUnitSet.mpr rfl⟩, rfl⟩
+
+/-- In `ℳ_false` (`epsBool = bfalse`), `badProp := ∥ Bad ∥₁` is strictly empty! -/
+theorem badProp_empty_in_M_false (ρ : Nat → W) :
+    ∀ x, ¬ V.mem x (evalE false ρ badProp) := by
+  intro x hx
+  dsimp only [badProp, evalE] at hx
+  rcases (mem_eTrunc_iff.mp hx).1 with ⟨a, ha⟩
+  exact IterSet.V.not_mem_empty a ha
+
+/-- Because `ℳ_false` models `Deriv badSig allowEps` (for BOTH `allowEps = true` and `false`,
+    at level `≤ 1`), `badProp` is NOT provable at level `≤ 1`! -/
+theorem badProp_not_provable {allowEps : Bool} :
+    ∀ (t' : ETerm) (d : Deriv badSig allowEps [] t' badProp), derivMaxLevel d ≤ 1 → False := by
   intro t' d hlev
   have hΓ : EWfCtx [] := fun _ _ h => by cases h
-  have hρ : EEnvOk (fun _ => V.empty) [] := fun _ _ h => by cases h
-  have hm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel d hlev hΓ hρ)
-  dsimp only [badProp, evalE] at hm
-  rcases (mem_eTrunc_iff.mp hm).1 with ⟨a, ha⟩
-  exact IterSet.V.not_mem_empty a ha
+  have hρ : EEnvOk false (fun _ => V.empty) [] := fun _ _ h => by cases h
+  have hm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel false d hlev hΓ hρ)
+  exact badProp_empty_in_M_false (fun _ => V.empty) _ hm
+
+/-- Because `ℳ_true` models `Deriv badSig true` (at level `≤ 1`) and validates `badProp`,
+    `¬ badProp := pi badProp (El bfalse)` is NOT provable at level `≤ 1` either! -/
+theorem badProp_not_refutable {allowEps : Bool} :
+    ∀ (t' : ETerm) (d : Deriv badSig allowEps [] t' (.pi badProp (.El .bfalse))),
+      derivMaxLevel d ≤ 1 → False := by
+  intro t' d hlev
+  have hΓ : EWfCtx [] := fun _ _ h => by cases h
+  have hρ : EEnvOk true (fun _ => V.empty) [] := fun _ _ h => by cases h
+  have hm := eMemSem_of_ne (by intro hc; cases hc) (soundness_badModel true d hlev hΓ hρ)
+  dsimp only [evalE] at hm
+  rw [mem_vPi_iff] at hm
+  rcases hm with ⟨g, hg, _⟩
+  have hBot := hg v0 (badProp_holds_in_M_true (fun _ => V.empty))
+  have ⟨h01, _⟩ := ePrfSet_eq_iff.mp hBot
+  exact v0_ne_v1 h01
 
 end BadModel
 
 /-- **Theorem 4b (Sharpness of the Parameterless-Inductive Side Condition):**
-    When a parameterless inductive declaration (`badDecl`) mentions `eps`, there is an
-    `eps`-free closed hProp (`badProp := ∥ Bad ∥₁`) such that:
+    For `data Bad : Type 0 where mk : Path Bool epsBool btrue → Bad` (`badDecl`) and the
+    `eps`-free closed hProp `badProp := ∥ Bad ∥₁`:
     1. `badProp` is `eps`-free, well-typed, and provably an hProp without `eps`,
-    2. `badProp` is provable with `eps` (`badProof`, with finite footprint `[0]` and max level `≤ 1`),
-    3. `badDecl`'s constructor is strictly untypable without `eps` at any universe level, and
-    4. no closed proof of `badProp` without `eps` exists at level `≤ 1` (even with `ac + lem` / `epsExists`). -/
+    2. under `epsBool = btrue`, `badProp` is provable with `eps` (`badProof`, level `≤ 1`),
+    3. `badProp` is genuinely **choice-dependent** across sound `V.{1}` models of
+       `Deriv badSig true` (at level `≤ 1`): `ℳ_true` (`epsBool = btrue`) validates `badProp`,
+       while `ℳ_false` (`epsBool = bfalse`) refutes `badProp` — so `badProp` is independent
+       (neither provable nor refutable at level `≤ 1`), and
+    4. without `eps`, `badDecl`'s constructor is untypable at any universe level and `badProp`
+       is unprovable at level `≤ 1`. -/
 theorem eps_elim_sharp :
     epsFree badProp ∧
+    Nonempty (WfSig badSig true) ∧
     Nonempty (Deriv badSig false [] badProp (.type 0)) ∧
     Nonempty (Deriv badSig false [] (.truncIsProp (.indTy 0)) (isPropTy badProp)) ∧
-    (∃ t, ∃ d : Deriv badSig true [] t badProp, derivMaxLevel d ≤ 1) ∧
+    (∃ t, ∃ d : Deriv badSig true [badCond] t badProp, derivMaxLevel d ≤ 1) ∧
+    (IterSet.V.mem NonConservativity.v0 (evalE true (fun _ => IterSet.V.empty) badProp) ∧
+     ∀ x, ¬ IterSet.V.mem x (evalE false (fun _ => IterSet.V.empty) badProp)) ∧
     (∀ Γ A, ¬ Nonempty (Deriv badSig false Γ (.indCtor 0) A)) ∧
-    (∀ t' (d : Deriv badSig false [] t' badProp), derivMaxLevel d ≤ 1 → False) :=
+    (∀ {allowEps : Bool} (t' : ETerm) (d : Deriv badSig allowEps [] t' badProp),
+      derivMaxLevel d ≤ 1 → False) ∧
+    (∀ {allowEps : Bool} (t' : ETerm) (d : Deriv badSig allowEps [] t' (.pi badProp (.El .bfalse))),
+      derivMaxLevel d ≤ 1 → False) :=
   ⟨badProp_epsFree,
+   ⟨badSig_wf_true⟩,
    ⟨badProp_typed_false⟩,
    ⟨badProp_isProp_false⟩,
    ⟨badProofTerm, badProof, badProof_maxLevel_le_one⟩,
+   ⟨badProp_holds_in_M_true _, badProp_empty_in_M_false _⟩,
    fun _ _ => badCtor_untypable_without_eps,
-   badProp_not_provable_without_eps⟩
+   fun t' d h => badProp_not_provable t' d h,
+   fun t' d h => badProp_not_refutable t' d h⟩
 
 end EpsElim
 end CicCubical

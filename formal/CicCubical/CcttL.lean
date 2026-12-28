@@ -642,6 +642,32 @@ theorem renOk_shift (Γ : Ctx) (A : Term) : RenOk (· + 1) Γ (A :: Γ) := by
 
 /-! ### Typing (`HasTypeC`) and Typed Conversion (`ConvC`) -/
 
+/-- Syntactic Stratum-L hSet predicate for `CcttL`: holds for algebraic/decidable types,
+    strict propositions `Ω` and `El p` (via `rec1 (pi empty)`), path types of hSets, and
+    closure under `Π`, `Σ`, `rec1` — explicitly **excluding** universes `.type u`! -/
+inductive IsHSetL : Term → Prop where
+  | omega : IsHSetL .omega
+  | empty : IsHSetL .empty
+  | unit  : IsHSetL .unit
+  | bool  : IsHSetL .bool
+  | nat   : IsHSetL .nat
+  | pi {A B} : IsHSetL B → IsHSetL (.pi A B)
+  | sigma {A B} : IsHSetL A → IsHSetL B → IsHSetL (.sigma A B)
+  | rec1 {A} : IsHSetL A → IsHSetL (.rec1 A)
+  | path {A a b} : IsHSetL A → IsHSetL (.path A a b)
+
+theorem IsHSetL.ren {ρ : Nat → Nat} {A : Term} (h : IsHSetL A) : IsHSetL (CcttL.ren ρ A) := by
+  induction h generalizing ρ with
+  | omega => exact .omega
+  | empty => exact .empty
+  | unit => exact .unit
+  | bool => exact .bool
+  | nat => exact .nat
+  | pi _ ihB => exact .pi (ihB (ρ := liftRen ρ))
+  | sigma _ _ ihA ihB => exact .sigma (ihA (ρ := ρ)) (ihB (ρ := liftRen ρ))
+  | rec1 _ ihA => exact .rec1 (ihA (ρ := ρ))
+  | path _ ihA => exact .path (ihA (ρ := ρ))
+
 mutual
   inductive HasTypeC : Ctx → Term → Term → Prop
     | var {Δ x A} :
@@ -756,6 +782,7 @@ mutual
         HasTypeC Δ uTerm (subst0 a P) →
         HasTypeC Δ (.transport A P a b q uTerm) (subst0 b P)
     | hsetUip {Δ A a b p q u} :
+        IsHSetL A →
         HasTypeC Δ A (.type u) →
         HasTypeC Δ a A →
         HasTypeC Δ b A →
@@ -946,6 +973,7 @@ mutual
         ConvC Δ uTerm uTerm' (subst0 a P) →
         ConvC Δ (.transport A P a b q uTerm) (.transport A' P' a' b' q' uTerm') (subst0 b P)
     | cong_hsetUip {Δ A A' a a' b b' p p' q q' u} :
+        IsHSetL A →
         ConvC Δ A A' (.type u) →
         ConvC Δ a a' A →
         ConvC Δ b b' A →
@@ -1020,8 +1048,8 @@ mutual
       rw [subst0_ren]
       exact .transport (hA.ren hρ) (hP.ren (renOk_lift hρ _)) (ha.ren hρ) (hb.ren hρ) (hq.ren hρ)
         (by have htmp := hu.ren hρ; rw [subst0_ren] at htmp; exact htmp)
-    | .hsetUip hA ha hb hp hq =>
-      exact .hsetUip (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
+    | .hsetUip hSet hA ha hb hp hq =>
+      exact .hsetUip hSet.ren (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
     | .conv ht hAB => exact .conv (ht.ren hρ) (hAB.ren hρ)
 
   theorem ConvC.ren {Γ Δ t u A} (h : ConvC Γ t u A) {ρ : Nat → Nat} (hρ : RenOk ρ Γ Δ) :
@@ -1137,8 +1165,8 @@ mutual
       exact .cong_transport (hA.ren hρ) (hP.ren (renOk_lift hρ _))
         (ha.ren hρ) (hb.ren hρ) (hq.ren hρ)
         (by have htmp := hu.ren hρ; rw [subst0_ren] at htmp; exact htmp)
-    | .cong_hsetUip hA ha hb hp hq =>
-      exact .cong_hsetUip (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
+    | .cong_hsetUip hSet hA ha hb hp hq =>
+      exact .cong_hsetUip hSet.ren (hA.ren hρ) (ha.ren hρ) (hb.ren hρ) (hp.ren hρ) (hq.ren hρ)
 end
 
 theorem HasTypeC.weaken {Δ t A B} (h : HasTypeC Δ t A) :
@@ -1156,6 +1184,9 @@ theorem ConvC.weaken {Δ t u A B} (h : ConvC Δ t u A) :
     Note: `El` is a *definition*, not a primitive constructor of `CcttL`. -/
 def El (p : Term) : Term :=
   .rec1 (.pi (.path .omega p .ofalse) .empty)
+
+theorem IsHSetL.el (p : Term) : IsHSetL (El p) :=
+  .rec1 (.pi .empty)
 
 theorem ren_El (ρ : Nat → Nat) (p : Term) : ren ρ (El p) = El (ren ρ p) := rfl
 

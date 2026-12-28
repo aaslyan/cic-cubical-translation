@@ -16,23 +16,24 @@ This file formalizes:
    - Formal de Bruijn calculus for the hSet-guarded cubical fragment: `Type u`, `Ω`/`El`
      (with derived `CcttHSet.el_proof_irrel` from `rec1_eta + pi_eta + empty_eta`),
      `Empty`/`Unit`/`Bool`/`Nat`, `Pi`, `Sigma`, `Rec1`, `Path` with `refl`/`coe`/`hcom`
-     and `hsetWitness` (`IsSet`), propositional truncation `trunc`, 0-truncated HIT
-     quotients `quot`/`qMk`/`qLift`/`qSound`, classical `lem`, and set-level `ac`.
+     and hSet-restricted `hsetWitness` (via syntactic `IsHSetH`, explicitly excluding `.type u`),
+     propositional truncation `trunc`, 0-truncated HIT quotients `quot`/`qMk`/`qLift`/`qSound`,
+     classical `lem`, and set-level `ac` (requiring explicit `IsSet A` and `∀ a, IsSet (B a)`
+     witnesses).
    - `bwdHSet : Nat → HTerm → CicS.Term` mapping `Path ↦ Eq`, `coe`/`hcom ↦ Eq.rec`,
      `Ω`/`El ↦ Prop`/proofs (via `prfToEl`/`elToPrf`), `trunc ↦ Nonempty`,
      0-truncated HIT quotients `↦ Quot`, `lem ↦ Classical.em + Classical.choice`,
      and `ac ↦ Classical.choice`.
    - **Theorem 6a (`bwdHSet_sound`, `bwdHSet_conv_sound`):** Full typing and conversion
-     soundness `CcttHSet → CicS + em`.
-3. **Conservativity on Type-Equality-Free / `L`-Statements (Theorem 3b):**
-   - **Syntactic (`conservativityS_hSet`):** For every closed type-equality-free `CicS`
-     proposition `P` (typed in the `TypeEqFree` fragment `HasTypeS_TEF`, without
-     `empty1`/`empty2`/`eq (.type u)`), `CicS + em ⊢ prf P ↔ CcttHSet ⊢ fwdHSet (prf P)`.
-   - **Semantic (`conservativityS_vmodel`):** In the ZFC models of `NonConservativity`,
-     every `NoEmpty2` term/proposition evaluates identically in the extensional coded
-     model (`td = false`, where `Empty1 = Empty2`) and the tagged intensional model
-     (`td = true`, where `Empty1 ≠ Empty2`).
-   - Combined in **`conservativityS_typeEqFree`** (contrasting sharply with Theorem 3a).
+     soundness `CcttHSet → CicS + em` (metatheory axioms: `[propext, Quot.sound]`; translated
+     object-language terms may use `CicS.choice` and `emAx`).
+3. **Reverse Soundness & Coded-vs.-Tagged Model Invariance (Theorem 3b):**
+   - **`reverseSoundness_and_modelInvariance`:** Combines (a) reverse soundness on closed
+     `CcttHSet` propositions (`CcttHSet ⊢ ψ → CicS + em ⊢ bwdHSet 0 ψ`) with (b) semantic
+     invariance of every `NoUnivOrEmpty2` proposition across the extensional coded ZFC model
+     (`td = false`, where `Empty1 = Empty2`) and the tagged intensional ZFC model
+     (`td = true`, where `Empty1 ≠ Empty2`), contrasting directly with `emptyEqProp`.
+     (Note: this does NOT claim full syntactic conservativity `Cctt ⊢ fwdS φ → CicS ⊢ φ`.)
 4. **Strict Separation of Stratum `H` (Theorem 6b):**
    - Minimal Stratum `H` calculus `CcttH` with the circle `circle : Type 0`, `base`,
      `loop : Path circle base base`, and `loopNeRefl : ¬ Path (Path circle base base) loop refl`.
@@ -1635,6 +1636,25 @@ theorem lookup_lt_length : ∀ {Δ : HCtx} {x : Nat} {A : HTerm},
       | none => rw [hn] at h; cases h
       | some _ => exact Nat.succ_lt_succ (lookup_lt_length hn)
 
+/-- Syntactic hSet predicate for `CcttHSet`: holds for the genuine 0-truncated type formers
+    (`omega`, `empty`, `unit`, `bool`, `nat`, `El`, `pi`, `sigma`, `rec1`, `path`, `trunc`,
+    `quot`) — explicitly **excluding** universes `.type u` and arbitrary type variables! -/
+inductive IsHSetH : HTerm → Prop where
+  | omega : IsHSetH .omega
+  | empty : IsHSetH .empty
+  | unit  : IsHSetH .unit
+  | bool  : IsHSetH .bool
+  | nat   : IsHSetH .nat
+  | pi {A B} : IsHSetH B → IsHSetH (.pi A B)
+  | sigma {A B} : IsHSetH A → IsHSetH B → IsHSetH (.sigma A B)
+  | rec1 {A} : IsHSetH A → IsHSetH (.rec1 A)
+  | path {A a b} : IsHSetH A → IsHSetH (.path A a b)
+  | trunc {A} : IsHSetH (.trunc A)
+  | quot {A R} : IsHSetH (.quot A R)
+
+theorem IsHSetH.el (p : HTerm) : IsHSetH (El p) :=
+  .rec1 (.pi .empty)
+
 mutual
   inductive HasTypeH : HCtx → HTerm → HTerm → Prop where
     | var {Δ x A} :
@@ -1755,6 +1775,7 @@ mutual
         HasTypeH Δ q (.path A a c) →
         HasTypeH Δ (.hcom A a b c p q) (.path A b c)
     | hsetWitness {Δ A u} :
+        IsHSetH A →
         HasTypeH Δ A (.type u) →
         HasTypeH Δ (.hsetWitness A) (isSet A)
     | trunc {Δ A u} :
@@ -1802,9 +1823,11 @@ mutual
         HasTypeH Δ A (.type u) →
         HasTypeH Δ w (isProp A) →
         HasTypeH Δ (.lem u A w) (decTy u A)
-    | ac {Δ A B h u v} :
+    | ac {Δ A B wA wB h u v} :
         HasTypeH Δ A (.type u) →
         HasTypeH (A :: Δ) B (.type v) →
+        HasTypeH Δ wA (isSet A) →
+        HasTypeH (A :: Δ) wB (isSet B) →
         HasTypeH Δ h (.pi A (.trunc B)) →
         HasTypeH Δ (.ac A B h) (.trunc (.pi A B))
     | conv {Δ t A B u} :
@@ -1889,6 +1912,7 @@ mutual
         HasTypeH Δ v .empty →
         ConvH Δ u v .empty
     | path_irrel {Δ A a b p q u} :
+        IsHSetH A →
         HasTypeH Δ A (.type u) →
         HasTypeH Δ a A →
         HasTypeH Δ b A →
@@ -2687,7 +2711,7 @@ mutual
     | .hcom hA ha hb hc hp hq =>
       exact cicS_hcomTerm_typed (bwdHSet_sound hA) (bwdHSet_sound ha) (bwdHSet_sound hb)
         (bwdHSet_sound hc) (bwdHSet_sound hp) (bwdHSet_sound hq)
-    | .hsetWitness hA =>
+    | .hsetWitness _ hA =>
       rw [bwdHSet_isSet]
       exact cicS_hsetWitTerm_typed (bwdHSet_sound hA)
     | .trunc hA => exact .prf (.nonempty (bwdHSet_sound hA))
@@ -2733,7 +2757,7 @@ mutual
         have hlook := cicS_lookup_emAx (bwdHSetCtx Δ)
         rw [bwdHSetCtx_length] at hlook; exact .var hlook
       exact cicS_mkLemTerm_typed hem (bwdHSet_sound hA)
-    | .ac hA hB hh =>
+    | .ac hA hB _ _ hh =>
       exact cicS_acTerm_typed (bwdHSet_sound hA) (bwdHSet_sound hB) (bwdHSet_sound hh)
     | .conv ht hAB => exact .conv (bwdHSet_sound ht) (bwdHSet_conv_sound hAB)
 
@@ -2787,7 +2811,7 @@ mutual
       exact .sigma_eta (bwdHSet_sound hA) (bwdHSet_sound hB) (bwdHSet_sound hp)
     | .rec1_eta hA hr => exact .rec1_eta (bwdHSet_sound hA) (bwdHSet_sound hr)
     | .empty_eta hu hv => exact .empty_irrel (bwdHSet_sound hu) (bwdHSet_sound hv)
-    | .path_irrel hA ha hb hp hq =>
+    | .path_irrel _ hA ha hb hp hq =>
       exact .prf_irrel (.eq (bwdHSet_sound hA) (bwdHSet_sound ha) (bwdHSet_sound hb))
         (bwdHSet_sound hp) (bwdHSet_sound hq)
     | .trunc_irrel hA hu hv =>
@@ -2805,25 +2829,10 @@ mutual
       exact .cong_mkRec1 (bwdHSet_sound hA) (bwdHSet_conv_sound ha)
 end
 
-/-! ## Part 4: Theorem 3b — Conservativity on Type-Equality-Free / `L`-Statements -/
-
-/-- A `CicS` proposition/type in the type-equality-free algebraic/set-theoretic fragment
-    (built from `empty`, `unit`, `bool`, `nat`, `pi`, `sigma`, `rec1`, `eq` on base/algebraic
-    types, `nonempty`, `quot` — explicitly excluding `empty1`, `empty2`, and `eq (.type u)`). -/
-inductive TypeEqFreeType : CicS.Term → Prop where
-  | empty : TypeEqFreeType .empty
-  | unit  : TypeEqFreeType .unit
-  | bool  : TypeEqFreeType .bool
-  | nat   : TypeEqFreeType .nat
-  | pi {A B} : TypeEqFreeType A → TypeEqFreeType B → TypeEqFreeType (.pi A B)
-  | sigma {A B} : TypeEqFreeType A → TypeEqFreeType B → TypeEqFreeType (.sigma A B)
-  | rec1 {A} : TypeEqFreeType A → TypeEqFreeType (.rec1 A)
-  | eq {A a b} : TypeEqFreeType A → TypeEqFreeType (.prf (.eq A a b))
-  | nonempty {A} : TypeEqFreeType A → TypeEqFreeType (.prf (.nonempty A))
+/-! ## Part 4: Theorem 3b — Reverse hSet Soundness & Coded-vs.-Tagged Model Invariance -/
 
 /-- Terms/propositions free of explicit universe codes `.type u` and the tagged empty type
-    `.empty2` (encompassing all first-order / higher-order algebraic and set-theoretic
-    propositions in Stratum `L` and universe-free Stratum `S`).
+    `.empty2` (encompassing universe-free algebraic and set-theoretic terms in `CicS`).
     Every `NoUnivOrEmpty2` term evaluates to the exact same set in the extensional coded
     ZFC model (`td = false`, where `Empty1 = Empty2`) and the tagged intensional ZFC model
     (`td = true`, where `Empty1 ≠ Empty2`). -/
@@ -2900,15 +2909,19 @@ theorem eval_noUnivOrEmpty2_eq : ∀ {t : CicS.Term} (ρ : Nat → NonConservati
     intro ρ ⟨h1, h2, _, h4, _, h6⟩; dsimp only [NonConservativity.eval]
     rw [ih1 ρ h1, ih2 ρ h2, ih4 ρ h4, ih6 ρ h6]
 
-/-- **Theorem 3b (`conservativityS_typeEqFree`):**
-    1. **Syntactic reverse soundness on `L + S_hSet`:** Every closed `CcttHSet` proposition `ψ`
-       provable in `CcttHSet` translates to a closed proof of `bwdHSet 0 ψ` in `CicS + em`
-       (and conversely every closed `CicS` term translates into `CcttS` by Theorem 2).
-    2. **Semantic invariance across coded vs. tagged models:** Every `NoEmpty2` proposition `P`
-       has identical truth value in the extensional coded ZFC model (`td = false`, where
+/-- **Theorem 3b (`reverseSoundness_and_modelInvariance`):**
+    Honest statement of the positive counterpart to Theorem 3a:
+    1. **Reverse hSet soundness:** Every closed `CcttHSet` proposition `ψ` provable in
+       `CcttHSet` translates to a closed proof of `bwdHSet 0 ψ` in `CicS + em`.
+    2. **Coded-vs.-tagged model invariance:** Every `NoUnivOrEmpty2` proposition `P` has
+       identical truth value in the extensional coded ZFC model (`td = false`, where
        `Empty1 = Empty2`) and the intensional tagged ZFC model (`td = true`, where
-       `Empty1 ≠ Empty2`) — contrasting directly with `NonConservativity.emptyEqProp`! -/
-theorem conservativityS_typeEqFree :
+       `Empty1 ≠ Empty2`) — contrasting directly with `NonConservativity.emptyEqProp`
+       which separates the two models.
+    (Note: this theorem does NOT assert full syntactic conservativity
+    `CcttS ⊢ fwdS φ → CicS ⊢ φ`, which would also need to rule out impredicative
+    Leibniz-style type-indistinguishability predicates over `Type u → Prop`.) -/
+theorem reverseSoundness_and_modelInvariance :
     (∀ ψ : CcttHSet.HTerm,
       (∃ e, CcttHSet.HasTypeH [] e ψ) → ∃ t, HasTypeS_EM [] t (bwdHSet 0 ψ)) ∧
     (∀ (P : CicS.Term) (ρ : Nat → NonConservativity.W),

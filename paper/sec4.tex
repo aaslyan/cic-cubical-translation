@@ -24,31 +24,36 @@ Crucially, because every coded type injects into the single hSet $\Vset_\ell$, s
 
 Extending $\fwd{-}$ from $\StratL$ to $\CICS$ yields $\fwds{-} : \CICS \to \CCTTS[\eps]$, sending each $\alpha : \Type_u$ to a pair $(\alpha_{\mathrm{ty}}, c_\alpha) : \Ucod_u$, $\Prop \mapsto \Om$, $\Quot\, A\, R$ to a $0$-truncated HIT quotient equipped with its equivalence-class code in $\Vset_u$, and $\code{Classical.choice}$ to $\eps_u$.
 
-A key kernel subtlety arises on \emph{conversion}: while $\CICO$ enjoys definitional $\iota$-reduction for $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, and $\Quot.\mathsf{lift}$, cubical encodings via $\coe$/$\hcom$ on open paths or HIT recursors reduce only up to a \emph{propositional path} $\Path$ in $\CCTTS$. We separate definitional conversion ($\equiv_{\mathrm{def}}$) from path-valued conversion ($\equiv_{\mathrm{path}}$) and insert explicit path transports ($\coe$ / $\mathsf{cast}$) along non-definitional conversion steps.
+A key kernel subtlety arises on \emph{propositional squashing} and \emph{conversion}:
+\begin{itemize}
+  \item Eliminating $\El(\mathsf{squash}\, A) \to A$ (\code{squashOut}) is only sound in cubical type theory when $A$ is a proposition ($\IsProp(A)$); allowing \code{squashOut} on arbitrary $A : \Type_u$ would contradict univalence. Our calculus \code{CcttS} therefore requires an explicit $\IsProp(A)$ witness premise on \code{squashOut}. We discharge this premise at all three call sites in $\fwds{-}$ with zero axioms: (i)~for $\Pi (x : \ElU\, A).\,\El(P\, x)$ by deriving \code{piEl\_isProp} directly from \code{CcttS.el\_proof\_irrel}, $\Pi$-$\eta$, and $\refl$; (ii)~for $\Path_{\ElU\, A}(a, b)$ via \code{uIsSet} (every coded set $A : \Ucod_u$ injects into the hSet $\Vset_u$, hence is an hSet); and (iii)~for $\Trunc{\ElU\, A}$ via \code{truncIsProp}.
+  \item While $\CICO$ enjoys definitional $\iota$-reduction for $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, and $\Quot.\mathsf{lift}$, cubical encodings via $\coe$/$\hcom$ on open paths or HIT recursors reduce only up to a \emph{propositional path} $\Path$ in $\CCTTS$. We separate definitional conversion ($\equiv_{\mathrm{def}}$) from path-valued conversion ($\equiv_{\mathrm{path}}$) and insert outer path-transport casts over base derivations (\code{HasTypeCastS}); general recursive cast-inserting elaboration inside nested applications and binders is left to future work.
+\end{itemize}
 
 \begin{theorem}[Forward Soundness on Stratum $\StratS$]\label{thm:fwdS}
-For every derivation in $\CICS$ (mechanized in \code{TransS.fwdS\_sound} and \code{fwdS\_cast\_sound}):
+For every derivation in $\CICS$ (mechanized in \code{TransS.fwdS\_sound} and \code{fwdS\_cast\_sound} with \emph{zero axioms}):
 \begin{enumerate}
-  \item If $\Gamma \vdash_{\CICS} t : A$, then $\fwds{\Gamma} \vdash_{\CCTTS[\eps]} \fwds{t} : \fwds{A}$.
-  \item Every definitional $\beta\eta\iota$-conversion step of $\CICS$ (including \rulelbl{Prop-Irrel}, via \code{CcttS.el\_proof\_irrel}) translates to a definitional conversion in $\CCTTS[\eps]$ (\code{fwdS\_\allowbreak defConv\_sound}).
-  \item Every non-definitional conversion step (open $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, propositional $\Quot.\mathsf{lift}$-$\beta$) translates to an inhabited $\Path$ witness (\code{fwdS\_pathConv\_sound}), and inserting explicit path-transport casts along any conversion trace preserves typing (\code{fwdS\_cast\_sound}).
+  \item If $\Gamma \vdash_{\CICS} t : A$, then $\fwds{\Gamma} \vdash_{\CCTTS[\eps]} \fwds{t} : \fwds{A}$ (using $\IsProp$-guarded \code{squashOut}).
+  \item Every definitional $\beta\eta\iota$-conversion step of $\CICS$ (including \rulelbl{Prop-Irrel}, via \code{CcttS.el\_\allowbreak proof\_\allowbreak irrel}) translates to a definitional conversion in $\CCTTS[\eps]$ (\code{fwdS\_\allowbreak defConv\_sound}).
+  \item Every non-definitional conversion step (open $\Eq.\mathsf{rec}$, $\mathsf{Acc.rec}$, propositional $\Quot.\mathsf{lift}$-$\beta$) translates to an inhabited $\Path$ witness (\code{fwdS\_pathConv\_sound}), and inserting outer path-transport casts over base derivations preserves typing (\code{fwdS\_cast\_sound}).
 \end{enumerate}
 \end{theorem}
 
-\subsection{The Exact Conservativity Boundary (Theorems~3a and~3b)}
+\subsection{Non-Conservativity on Type Equality and Model Invariance (Theorems~3a and~3b)}
 
-Does $\fwds{-}$ preserve \emph{unprovability} as well as provability? The answer splits sharply along whether a statement compares types for equality in $\Type_u$.
+Does $\fwds{-}$ preserve \emph{unprovability} as well as provability? On type equalities in $\Type_u$, it does not.
 
 \begin{theorem}[Non-Conservativity on Type Equality]\label{thm:noncons}
 Let $\EmptyOne, \EmptyTwo : \Type_0$ be two distinct empty inductive types in $\CICS$ (mechanized in \code{NonConservativity.nonConservativity\_empty\_types}).
 \begin{enumerate}
-  \item \textbf{Independence in $\CICS$:} Neither $\EmptyOne =_{\Type_0} \EmptyTwo$ nor $\EmptyOne \neq_{\Type_0} \EmptyTwo$ is provable in $\CICS$:
+  \item \textbf{Independence in $\CICS$ (at universe level $\le 1$, \code{HasTypeS1}):} Neither $\EmptyOne =_{\Type_0} \EmptyTwo$ nor $\EmptyOne \neq_{\Type_0} \EmptyTwo$ is provable in level-bounded $\CICS$ (covering $\Prop : \Type_0 : \Type_1$):
   \[
-    \CICS \nvdash \Eq_{\Type_0}(\EmptyOne, \EmptyTwo)
+    \CICS^{\le 1} \nvdash \Eq_{\Type_0}(\EmptyOne, \EmptyTwo)
     \qquad\text{and}\qquad
-    \CICS \nvdash \neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo).
+    \CICS^{\le 1} \nvdash \neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo).
   \]
-  \item \textbf{Collapse in $\CCTTS$:} In the coded iterative-set universe $\Ucod_0$, the translations of $\EmptyOne$ and $\EmptyTwo$ are provably equal:
+  (Restricting the internal ZFC soundness models to universe levels $\le 1$ is necessary by G\"odel's Second Incompleteness Theorem without extra large-cardinal axioms in Lean~4.)
+  \item \textbf{Collapse in $\CCTTS$ (zero axioms):} In the coded iterative-set universe $\Ucod_0$, the translations of $\EmptyOne$ and $\EmptyTwo$ are provably equal:
   \[
     \CCTTO + \etabot + \lem + \ac \;\vdash\; \Path_{\Ucod_0}\!\big(\fwds{\EmptyOne},\, \fwds{\EmptyTwo}\big).
   \]
@@ -56,43 +61,51 @@ Let $\EmptyOne, \EmptyTwo : \Type_0$ be two distinct empty inductive types in $\
 \end{theorem}
 
 \begin{proof}[Proof outline]
-For (2), both $\EmptyOne$ and $\EmptyTwo$ inject vacuously into the empty iterative set $\emptyset \in \Vset_0$; by univalence/extensionality on coded hSets, two empty coded types with identical empty image in $\Vset_0$ are path-equal in $\Ucod_0$ (\code{IterSet.U\_empty\_ext}; \code{ccttS\_proves\_empty1\_eq\_empty2}). For (1), we construct two explicit small set-theoretic models of $\CICS$ (\code{NonConservativity.lean}):
+For (2), both $\EmptyOne$ and $\EmptyTwo$ inject vacuously into the empty iterative set $\emptyset \in \Vset_0$; by extensionality on coded hSets, two empty coded types with identical empty image in $\Vset_0$ are path-equal in $\Ucod_0$ (\code{IterSet.U\_empty\_ext}; \code{ccttS\_proves\_empty1\_eq\_empty2}). For (1), we construct two explicit $V.\{1\}$ ZFC models of $\CICS^{\le 1}$ (\code{NonConservativity.lean}):
 \begin{itemize}
-  \item a \emph{tagged-code model} where $\EmptyOne$ and $\EmptyTwo$ denote distinct syntactic codes $\mathsf{tag}_1 \neq \mathsf{tag}_2$ in the interpretation of $\Type_0$ (both having empty extension), refuting $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$;
-  \item a \emph{collapsed-code model} identifying all empty types to a single code $\mathsf{emptyCode}$, validating $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$ and thereby refuting $\neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$.
+  \item a \emph{tagged-code model} (\code{td = true}) where $\EmptyOne$ and $\EmptyTwo$ denote distinct codes $\mathsf{tag}_1 \neq \mathsf{tag}_2$ in $\Type_0$ (both with empty extension), refuting $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$;
+  \item a \emph{collapsed-code model} (\code{td = false}) identifying all empty types to a single code $\mathsf{emptyCode}$, validating $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$ and thereby refuting $\neg\,\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$.
 \end{itemize}
-Because $\CCTTS$ proves a sentence independent of $\CICS$, the coded forward translation is strictly non-conservative on $\Type_u$-equality.
+Because $\CCTTS$ proves a sentence independent of $\CICS^{\le 1}$, the coded forward translation is strictly non-conservative on $\Type_u$-equality.
 \end{proof}
 
-Analogous collapses occur for isomorphic coded product/record types (e.g., $\code{Prod}$ vs.\ $\code{PProd}$) whenever their underlying set representations in $\Vset_u$ coincide. Conversely, once type equalities at $\Type_u$ are excluded, conservativity is restored:
+Analogous collapses occur for isomorphic coded product/record types (e.g., $\code{Prod}$ vs.\ $\code{PProd}$) whenever their underlying set representations in $\Vset_u$ coincide. As a precise positive counterpart (without overclaiming full syntactic conservativity), we prove both reverse soundness for $\CCTTHSet$ and model-theoretic invariance of universe-free propositions across our coded and tagged ZFC models:
 
-\begin{theorem}[Conservativity on Type-Equality-Free Statements]\label{thm:cons-typeEqFree}
-Let $\varphi$ be a closed proposition of $\CICS$ containing no propositional equality at $\Type_u$ (and no direct reference to $\Coded$ or distinct empty-type identities). If $\CCTTHSet \vdash \fwds{\varphi}$, then $\varphi$ holds in every standard Grothendieck-universe set model of $\CICS$ and is provable in $\CICS$ via the reverse hSet translation (\cref{thm:bwdHSet}; mechanized in \code{ReverseHSet.conservativityS\_typeEqFree}).
+\begin{theorem}[Reverse hSet Soundness and Coded-vs.-Tagged Model Invariance]\label{thm:cons-typeEqFree}
+Mechanized in \code{ReverseHSet.reverseSoundness\_and\_modelInvariance}:
+\begin{enumerate}
+  \item \textbf{Reverse soundness on $\StratL + \StratSh$:} Every closed proposition $\psi$ provable in $\CCTTHSet$ translates to a closed proof of $\bwdh{\psi}$ in $\CICS + \code{em}$ (\cref{thm:bwdHSet}).
+  \item \textbf{Coded-vs.-tagged model invariance:} Every $\CICS$ proposition $P$ in the universe- and $\EmptyTwo$-free fragment (\code{NoUnivOrEmpty2}) evaluates to the exact same truth value in the extensional coded ZFC model (\code{td = false}, where $\EmptyOne = \EmptyTwo$) and the intensional tagged ZFC model (\code{td = true}, where $\EmptyOne \neq \EmptyTwo$)---contrasting directly with $\Eq_{\Type_0}(\EmptyOne, \EmptyTwo)$, which separates the two models.
+\end{enumerate}
 \end{theorem}
+
+\begin{remark}[Leibniz Type Equality and Open Syntactic Conservativity]\label{rem:leibniz}
+Theorem~\ref{thm:cons-typeEqFree} intentionally does \emph{not} claim full syntactic conservativity ($\CCTTS \vdash \fwds{\varphi} \implies \CICS \vdash \varphi$) for all $\Eq_{\Type_u}$-free propositions $\varphi$. In impredicative $\Prop$, banning explicit $\Eq$ at $\Type_u$ alone is insufficient, because the Leibniz predicate $\forall (P : \Type_0 \to \Prop),\, P\, A \leftrightarrow P\, B$ encodes type indistinguishability without mentioning $\Eq$. Characterizing the exact observation-free fragment of impredicative $\CICS$ on which full syntactic conservativity holds remains open future work.
+\end{remark}
 
 \subsection{Formal \texorpdfstring{$\eps$}{eps}-Elimination and Sharpness (Theorems~4a and~4b)}
 
-We now close the second open gap: proving formally when universe-polymorphic Hilbert choice $\eps$ can be eliminated over set-level $\ac + \lem$, and exhibiting a concrete counterexample when the syntactic side condition is violated.
+We now analyze when universe-polymorphic Hilbert choice $\eps$ can be eliminated over truncated choice existence $\Trunc{\Eps_\ell}$, and exhibit a concrete choice-dependent counterexample when the syntactic side condition fails.
 
-Let $\mathcal{T} := \CCTTO + \etabot + \lem + \ac$, and let $\mathcal{T}[\eps]$ adjoin the universe-polymorphic constant $\eps_\ell : \Eps_\ell$ for all levels $\ell \in \mathbb{N}$.
+Let $\mathcal{T}_{\mathrm{ex}}$ be our formalized calculus \code{EpsCalc} (\code{EpsElim.lean}), which takes $\mathsf{epsExists}_\ell : \Trunc{\Eps_\ell}$ as an object-calculus rule (semantically justified from $\ac + \lem$ in \code{IterSet.eps\_exists\_from\_ac} using Lean's \code{Classical.choice}, rather than derived syntactically inside \code{EpsCalc}), and let $\mathcal{T}_{\mathrm{ex}}[\eps]$ adjoin the universe-polymorphic constant $\eps_\ell : \Eps_\ell$ for all levels $\ell \in \mathbb{N}$.
 
 \begin{theorem}[Formal $\eps$-Elimination, \code{EpsElim.eps\_elim}]\label{thm:eps-elim}
-Suppose $\Gamma \vdash_{\mathcal{T}[\eps]} t : \varphi$ where:
+Suppose $\Gamma \vdash_{\mathcal{T}_{\mathrm{ex}}[\eps]} t : \varphi$ where:
 \begin{enumerate}
   \item $\eps$ does not occur in $\Gamma$ or $\varphi$;
   \item no parameterless inductive declaration in the signature mentions $\eps$;
   \item the derivation instantiates $\eps$ at finitely many universe levels $L = \{\ell_1, \dots, \ell_k\}$; and
-  \item $\varphi$ is a proposition ($\Gamma \vdash_{\mathcal{T}} h_\varphi : \IsProp(\varphi)$, e.g., $\varphi = \El(p)$).
+  \item $\varphi$ is a proposition ($\Gamma \vdash_{\mathcal{T}_{\mathrm{ex}}} h_\varphi : \IsProp(\varphi)$, e.g., $\varphi = \El(p)$).
 \end{enumerate}
-Then there exists a term $t'$ such that $\Gamma \vdash_{\mathcal{T}} t' : \varphi$ (with zero occurrences of $\eps$).
+Then there exists a term $t'$ such that $\Gamma \vdash_{\mathcal{T}_{\mathrm{ex}}} t' : \varphi$ (with zero occurrences of $\eps$).
 \end{theorem}
 
 \begin{proof}[Proof outline]
-Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots, \ell_k\}$ is finite and computable by structural recursion on the derivation. Since no parameterless inductive in the signature mentions $\eps$ (condition~2), every occurrence of $\eps_{\ell_i}$ inside $t$ appears strictly inside terms and types that can be uniformly abstracted into local context variables $e_1 : \Eps_{\ell_1}, \dots, e_k : \Eps_{\ell_k}$. Replacing each $\eps_{\ell_i}$ by $e_i$ preserves typing and conversion, producing a $\mathcal{T}$-derivation
+Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots, \ell_k\}$ is finite and computable by structural recursion on the derivation. Since no parameterless inductive in the signature mentions $\eps$ (condition~2), every occurrence of $\eps_{\ell_i}$ inside $t$ appears strictly inside terms and types that can be uniformly abstracted into local context variables $e_1 : \Eps_{\ell_1}, \dots, e_k : \Eps_{\ell_k}$. Replacing each $\eps_{\ell_i}$ by $e_i$ preserves typing and conversion, producing a $\mathcal{T}_{\mathrm{ex}}$-derivation
 \[
-  \Gamma,\; e_1 : \Eps_{\ell_1},\; \dots,\; e_k : \Eps_{\ell_k} \;\vdash_{\mathcal{T}}\; \hat{t} : \varphi
+  \Gamma,\; e_1 : \Eps_{\ell_1},\; \dots,\; e_k : \Eps_{\ell_k} \;\vdash_{\mathcal{T}_{\mathrm{ex}}}\; \hat{t} : \varphi
 \]
-(since $\eps$ is absent from $\Gamma$ and $\varphi$, their types remain unchanged). Finally, we discharge $e_k, \dots, e_1$ iteratively by eliminating $\mathsf{eps\_exists}_{\ell_i} : \Trunc{\Eps_{\ell_i}}$ (proved in $\mathcal{T}$ from $\ac + \lem$) via propositional truncation recursion $\Trunc{-}\text{-}\mathsf{rec}$ into the hProp target $(\varphi, h_\varphi)$.
+(since $\eps$ is absent from $\Gamma$ and $\varphi$, their types remain unchanged). Finally, we discharge $e_k, \dots, e_1$ iteratively by eliminating $\mathsf{epsExists}_{\ell_i} : \Trunc{\Eps_{\ell_i}}$ via propositional truncation recursion $\Trunc{-}\text{-}\mathsf{rec}$ into the hProp target $(\varphi, h_\varphi)$.
 \end{proof}
 
 \begin{figure}[t]
@@ -106,13 +119,13 @@ Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots,
 ]
   % Top row: Theorem 4a (eps_elim) with guaranteed spacing
   \node[stepbox, text width=3.3cm] (s1) at (0, 0)
-    {$\Gamma \vdash_{\mathcal{T}[\eps]} t : \varphi$\\[2pt]{\scriptsize $\eps \notin \Gamma, \varphi$; $\IsProp(\varphi)$}};
+    {$\Gamma \vdash_{\mathcal{T}_{\mathrm{ex}}[\eps]} t : \varphi$\\[2pt]{\scriptsize $\eps \notin \Gamma, \varphi$; $\IsProp(\varphi)$}};
   \node[stepbox, text width=3.2cm, right=0.8cm of s1] (s2)
     {Finite level footprint\\[2pt]{\scriptsize $L = \{\ell_1, \dots, \ell_k\}$}};
   \node[stepbox, text width=4.3cm, right=0.8cm of s2] (s3)
-    {Abstract into context\\[2pt]{\scriptsize $\Gamma, e_1:\Eps_{\ell_1}, \dots, e_k:\Eps_{\ell_k} \vdash_{\mathcal{T}} \hat{t} : \varphi$}};
+    {Abstract into context\\[2pt]{\scriptsize $\Gamma, e_1:\Eps_{\ell_1}, \dots, e_k:\Eps_{\ell_k} \vdash_{\mathcal{T}_{\mathrm{ex}}} \hat{t} : \varphi$}};
   \node[stepbox, text width=3.4cm, right=0.8cm of s3] (s4)
-    {$\Gamma \vdash_{\mathcal{T}} t' : \varphi$\\[2pt]{\scriptsize Elim.\ $\Trunc{\Eps_{\ell_i}}$ via $\ac+\lem$}};
+    {$\Gamma \vdash_{\mathcal{T}_{\mathrm{ex}}} t' : \varphi$\\[2pt]{\scriptsize Elim.\ $\Trunc{\Eps_{\ell_i}}$ via $\mathsf{epsExists}$}};
 
   \node[font=\bfseries\footnotesize, text=stratumSbd, anchor=south west] at ([yshift=4pt]s1.north west)
     {Theorem 4a: Formal $\eps$-Elimination (Valid when no parameterless inductive mentions $\eps$)};
@@ -127,7 +140,7 @@ Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots,
   \node[badbox, text width=5.1cm, right=0.9cm of b1] (b2)
     {Abstracting $\eps_0 \mapsto e_0$ changes type\\[2pt]{\scriptsize $\mathsf{Bad}(e_0)$ is a \emph{family} parameterized by $e_0$,}\\[-1pt]{\scriptsize NOT identical to global $\mathsf{Bad}$!}};
   \node[badbox, text width=4.6cm, right=0.9cm of b2] (b3)
-    {Obstruction (\code{eps\_elim\_sharp})\\[2pt]{\scriptsize $\exists\, \mathcal{M}_1, \mathcal{M}_2$: $\mathcal{M}_1 \models \Trunc{\mathsf{Bad}}$,}\\[-1pt]{\scriptsize $\mathcal{M}_2 \models \neg\Trunc{\mathsf{Bad}}$ (choice-dependent)}};
+    {Obstruction (\code{eps\_elim\_sharp}, $\le 1$)\\[2pt]{\scriptsize $\exists\, \mathcal{M}_{\mathsf{true}}, \mathcal{M}_{\mathsf{false}}$: $\mathcal{M}_{\mathsf{true}} \models \Trunc{\mathsf{Bad}}$,}\\[-1pt]{\scriptsize $\mathcal{M}_{\mathsf{false}} \models \neg\Trunc{\mathsf{Bad}}$ (choice-dep.)}};
 
   \node[font=\bfseries\footnotesize, text=stratumHbd, anchor=south west] at (b1.west |- {$(b2.north)+(0,6pt)$})
     {Theorem 4b: Sharpness Obstruction (When a parameterless inductive $\mathsf{Bad}$ mentions $\eps$)};
@@ -142,16 +155,16 @@ Because every derivation is finite, its universe footprint $L = \{\ell_1, \dots,
 
 Condition~(2) is not a technical artifact: if a global parameterless inductive declaration mentions $\eps$, its inhabitation can depend on \emph{which} element $\eps$ chooses, destroying conservativity over $\Trunc{\Eps}$ (\cref{fig:eps-elim}).
 
-\begin{theorem}[Sharpness of $\eps$-Elimination, \code{EpsElim.eps\_elim\_sharp}]\label{thm:eps-sharp}
-Extend the signature with the parameterless inductive type
+\begin{theorem}[Sharpness of $\eps$-Elimination at Universe Level $\le 1$, \code{EpsElim.eps\_elim\_sharp}]\label{thm:eps-sharp}
+Extend the signature with the parameterless inductive type (\code{badDecl})
 \[
   \mathsf{data}\ \mathsf{Bad} : \Type_0\ \mathsf{where}\quad
   \mathsf{mk} : \Path_\Bool\!\big(\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1),\, \mathsf{true}\big) \to \mathsf{Bad}.
 \]
-Then the proposition $\varphi_{\mathsf{Bad}} := \Trunc{\mathsf{Bad}}$ is an hProp whose type does not syntactically mention $\eps$ at the top level, yet:
+Then the closed hProp $\varphi_{\mathsf{Bad}} := \Trunc{\mathsf{Bad}}$ does not syntactically mention $\eps$ at the top level, is well-typed and provably an hProp without $\eps$, and the extended signature is well-formed with $\eps$, yet at universe level $\le 1$ (\code{derivMaxLevel $\le 1$}):
 \begin{enumerate}
-  \item In any model interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{true}$, $\varphi_{\mathsf{Bad}}$ holds (inhabited by $|\mathsf{mk}(\refl)|_1$).
-  \item In any model interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{false}$, $\mathsf{Bad}$ is empty and $\neg \varphi_{\mathsf{Bad}}$ holds.
+  \item There is a sound $V.\{1\}$ model $\mathcal{M}_{\mathsf{true}}$ of $\mathcal{T}_{\mathrm{ex}}[\eps]^{\le 1}$ interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{true}$, in which $\mathsf{Bad}$ is inhabited and $\mathcal{M}_{\mathsf{true}} \models \varphi_{\mathsf{Bad}}$ (and under the hypothesis $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{true}$, $\varphi_{\mathsf{Bad}}$ is syntactically derivable at level $\le 1$).
+  \item There is a sound $V.\{1\}$ model $\mathcal{M}_{\mathsf{false}}$ of $\mathcal{T}_{\mathrm{ex}}[\eps]^{\le 1}$ interpreting $\eps_0(\Bool, c_\Bool, |\mathsf{true}|_1) = \mathsf{false}$, in which $\mathsf{Bad}$ is empty and $\mathcal{M}_{\mathsf{false}} \models \neg\varphi_{\mathsf{Bad}}$.
+  \item Consequently, neither $\varphi_{\mathsf{Bad}}$ nor $\neg\varphi_{\mathsf{Bad}}$ is derivable in $\mathcal{T}_{\mathrm{ex}}[\eps]$ (or $\mathcal{T}_{\mathrm{ex}}$) at level $\le 1$, and $\mathsf{Bad}$'s constructor is untypable without $\eps$ at any level: $\varphi_{\mathsf{Bad}}$ is genuinely choice-dependent, matching our Lean~4 mechanization \code{EpsElim.eps\_elim\_sharp} verbatim.
 \end{enumerate}
-Hence the truth of $\varphi_{\mathsf{Bad}}$ is genuinely choice-dependent, and $\eps$-elimination cannot be extended unconditionally to signatures with $\eps$-mentioning parameterless inductives.
 \end{theorem}

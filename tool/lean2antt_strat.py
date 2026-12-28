@@ -809,9 +809,8 @@ data "S.Quot" (A : Type 0) (R : A → A → Type 0) : Type 0 where
     q
 """
 
-PRELUDE_CHOICE_AC = """\
--- Stratum S: Propositional truncation + set-level Axiom of Choice `ac`
--- (Theorem 4a eps-elimination: ZERO eps, ZERO Coded!)
+PRELUDE_TRUNC = """\
+-- Stratum S: Propositional truncation (0 axioms)
 "S.IsProp" {ℓ} : Type ℓ → Type ℓ
 "S.IsProp" = λ A. (x : A) → (y : A) → Path A x y
 
@@ -827,7 +826,10 @@ data "S.Trunc" {ℓ} (A : Type ℓ) : Type ℓ where
 
 "S.Trunc.prop" {ℓ} : (A : Type ℓ) → "S.IsProp" {ℓ} ("S.Trunc" {ℓ} A)
 "S.Trunc.prop" = λ A x y. ⟨i⟩ "S.Trunc.sq" {ℓ} A x y i
+"""
 
+PRELUDE_AC_AXIOM = """\
+-- Stratum S: Set-level Axiom of Choice `ac` (Theorem 4a eps-elimination: ZERO eps, ZERO Coded!)
 axiom "S.ac" {ℓ ℓ'} : (A : Type ℓ) → "S.IsSet" {ℓ} A → (B : A → Type ℓ') → ((x : A) → "S.IsSet" {ℓ'} (B x))
   → ((x : A) → "S.Trunc" {ℓ'} (B x)) → "S.Trunc" {ℓ ⊔ ℓ'} ((x : A) → B x)
 """
@@ -1712,10 +1714,19 @@ class StratifiedCompiler:
                     res = f"({res} {self.emit_expr(a, env)})"
                 return res
             if c == "Nonempty.intro":
-                # Con takes only field `val`
+                # Eliminate redundant `Nonempty.intro A (Classical.choice A h)` -> `h` directly (0 axioms!)
                 if len(args) == 2:
+                    ih, iargs = peel_apps(args[1])
+                    if ih[0] == "const" and ih[1] == "Classical.choice" and len(iargs) == 2:
+                        return self.emit_expr(iargs[1], env)
                     return f'("S.Trunc.in" {self.emit_expr(args[1], env)})'
                 return '(λ _ a. "S.Trunc.in" a)'
+            if c == "Classical.choice":
+                raise RuntimeError(
+                    "Unsupported Classical.choice occurrence outside a recognized "
+                    "Stratum-S eps-eliminable pattern (general AC, finite-enumeration AC, "
+                    "or Nonempty.intro (Classical.choice h))."
+                )
 
             # User defined constant / inductive
             if c in self.decls_by_name:
@@ -1797,39 +1808,165 @@ class StratifiedCompiler:
         out.append("")
         return out
 
-    def _compile_eps_eliminated_choice(self, d: Dict[str, Any]) -> List[str]:
-        """Theorem 4a eps-elimination for Stratum S choice theorems with `Nonempty ((x : A) → B x)`
-        conclusion: compile directly to AnTT's set-level `S.ac` (ZERO `eps`, ZERO `Coded`!)."""
+    @staticmethod
+    def _is_type0_sort(expr: Any) -> bool:
+        return isinstance(expr, list) and expr == ["sort", ["succ", ["zero"]]]
+
+    @staticmethod
+    def _match_nonempty_arg(expr: Any) -> Optional[Any]:
+        h, args = peel_apps(expr)
+        if h[0] == "const" and h[1] == "Nonempty" and len(args) == 1:
+            return args[0]
+        return None
+
+    def _matches_general_ac_type(self, ty: Any) -> bool:
+        """Purely structural AST check (ZERO inspection of declaration names) for:
+           ∀ (A : Type 0) (B : A → Type 0) (h : ∀ x : A, Nonempty (B x)), Nonempty (∀ x : A, B x)."""
+        if not (isinstance(ty, list) and ty[0] == "forallE"):
+            return None
+        dom_A, rest1 = ty[2], ty[3]
+        if not self._is_type0_sort(dom_A):
+            return False
+        if not (isinstance(rest1, list) and rest1[0] == "forallE"):
+            return False
+        dom_B, rest2 = rest1[2], rest1[3]
+        if not (isinstance(dom_B, list) and dom_B[0] == "forallE"
+                and dom_B[2] == ["bvar", 0] and self._is_type0_sort(dom_B[3])):
+            return False
+        if not (isinstance(rest2, list) and rest2[0] == "forallE"):
+            return False
+        dom_h, ret = rest2[2], rest2[3]
+        # dom_h : ∀ x : A (bvar 1), Nonempty (B (bvar 1) x (bvar 0))
+        if not (isinstance(dom_h, list) and dom_h[0] == "forallE" and dom_h[2] == ["bvar", 1]):
+            return False
+        h_body_arg = self._match_nonempty_arg(dom_h[3])
+        if h_body_arg != ["app", ["bvar", 1], ["bvar", 0]]:
+            return False
+        # ret : Nonempty (∀ x : A (bvar 2), B (bvar 2) x (bvar 0))
+        ret_arg = self._match_nonempty_arg(ret)
+        if not (isinstance(ret_arg, list) and ret_arg[0] == "forallE"
+                and ret_arg[2] == ["bvar", 2]
+                and ret_arg[3] == ["app", ["bvar", 2], ["bvar", 0]]):
+            return False
+        return True
+
+    def _match_finite_enum_ac_type(self, ty: Any) -> Optional[Dict[str, Any]]:
+        """Purely structural AST check (ZERO inspection of declaration names) for:
+           ∀ (B : T → Type 0) (h : ∀ x : T, Nonempty (B x)), Nonempty (∀ x : T, B x)
+           where T is a parameterless nullary finite enumeration inductive in this module."""
+        if not (isinstance(ty, list) and ty[0] == "forallE"):
+            return None
+        dom_B, rest1 = ty[2], ty[3]
+        if not (isinstance(dom_B, list) and dom_B[0] == "forallE" and self._is_type0_sort(dom_B[3])):
+            return None
+        t_expr = dom_B[2]
+        if not (isinstance(t_expr, list) and t_expr[0] == "const" and t_expr[2] == []):
+            return None
+        t_name = t_expr[1]
+        ind = self.user_inducts.get(t_name)
+        if ind is None or ind["numParams"] != 0 or not ind["ctors"]:
+            return None
+        # Verify every constructor of T is strictly nullary (0 fields)
+        for ct in ind["ctors"]:
+            if ct["type"] != ["const", t_name, []]:
+                return None
+        if not (isinstance(rest1, list) and rest1[0] == "forallE"):
+            return None
+        dom_h, ret = rest1[2], rest1[3]
+        # dom_h : ∀ x : T, Nonempty (B (bvar 1) x (bvar 0))
+        if not (isinstance(dom_h, list) and dom_h[0] == "forallE" and dom_h[2] == t_expr):
+            return None
+        if self._match_nonempty_arg(dom_h[3]) != ["app", ["bvar", 1], ["bvar", 0]]:
+            return None
+        # ret : Nonempty (∀ x : T, B (bvar 2) x (bvar 0))
+        ret_arg = self._match_nonempty_arg(ret)
+        if not (isinstance(ret_arg, list) and ret_arg[0] == "forallE"
+                and ret_arg[2] == t_expr
+                and ret_arg[3] == ["app", ["bvar", 2], ["bvar", 0]]):
+            return None
+        return ind
+
+    def _compile_eps_eliminated_choice(self, d: Dict[str, Any]) -> Tuple[List[str], bool]:
+        """Name-independent AST/type-structure compiler for Stratum-S `Classical.choice`
+        declarations (Theorem 4a eps-elimination; ZERO inspection of declaration names!).
+        Returns (emitted_lines, used_ac_axiom)."""
         name = d["name"]
-        if name.endswith(".total_choice_prop"):
-            return [
-                "-- Theorem 4a eps-elimination: Lean `Classical.choice` eliminated into set-level `S.ac` (0 eps, 0 Coded)",
+        ty = d["type"]
+        val = d["value"]
+
+        # Pattern 1: General choice schema -> set-level `S.ac` (ZERO eps, ZERO Coded)
+        if self._matches_general_ac_type(ty):
+            return ([
+                "-- Theorem 4a eps-elimination (detected by AST type structure): set-level `S.ac` (0 eps, 0 Coded)",
                 f'{sanitize_ident(name)} : (A : Type 0) → "S.IsSet" {{0}} A → (B : A → Type 0) → ((x : A) → "S.IsSet" {{0}} (B x)) → ((x : A) → "S.Trunc" {{0}} (B x)) → "S.Trunc" {{0}} ((x : A) → B x)',
                 f'{sanitize_ident(name)} = λ A setA B setB h. "S.ac" {{0, 0}} A setA B setB h',
                 "",
-            ]
-        if name.endswith(".fin3_choice_prop"):
-            # On finite domain Fin3, choice is completely constructive (0 axioms!) via Trunc.rec!
-            fin3_id = sanitize_ident(f"{self.ns}.Fin3")
-            f0_id = sanitize_ident(f"{self.ns}.Fin3.f0")
-            f1_id = sanitize_ident(f"{self.ns}.Fin3.f1")
-            f2_id = sanitize_ident(f"{self.ns}.Fin3.f2")
-            return [
-                "-- Finite-domain choice witness (`Fin3`): eliminates `Classical.choice` completely constructively (0 axioms!)",
-                f'{sanitize_ident(name)} : (B : {fin3_id} → Type 0) → ((x : {fin3_id}) → "S.Trunc" {{0}} (B x)) → "S.Trunc" {{0}} ((x : {fin3_id}) → B x)',
-                f'{sanitize_ident(name)} = λ B h. '
-                f'"S.Trunc.rec" {{0, 0}} (B {f0_id}) ("S.Trunc" {{0}} ((x : {fin3_id}) → B x)) ("S.Trunc.prop" {{0}} ((x : {fin3_id}) → B x)) '
-                f'(λ b0. "S.Trunc.rec" {{0, 0}} (B {f1_id}) ("S.Trunc" {{0}} ((x : {fin3_id}) → B x)) ("S.Trunc.prop" {{0}} ((x : {fin3_id}) → B x)) '
-                f'(λ b1. "S.Trunc.rec" {{0, 0}} (B {f2_id}) ("S.Trunc" {{0}} ((x : {fin3_id}) → B x)) ("S.Trunc.prop" {{0}} ((x : {fin3_id}) → B x)) '
-                f'(λ b2. "S.Trunc.in" (λ x. elim {fin3_id} {{0}} B b0 b1 b2 x)) (h {f2_id})) (h {f1_id})) (h {f0_id})',
+            ], True)
+
+        # Pattern 2: Finite nullary enumeration choice schema -> constructive k-fold Trunc.rec (0 axioms!)
+        enum_ind = self._match_finite_enum_ac_type(ty)
+        if enum_ind is not None:
+            t_id = sanitize_ident(enum_ind["name"])
+            ctor_ids = [sanitize_ident(ct["name"]) for ct in enum_ind["ctors"]]
+            bvars = [f"b{i}" for i in range(len(ctor_ids))]
+            inner = f'"S.Trunc.in" (λ x. elim {t_id} {{0}} B {" ".join(bvars)} x)'
+            for i in range(len(ctor_ids) - 1, -1, -1):
+                inner = (
+                    f'"S.Trunc.rec" {{0, 0}} (B {ctor_ids[i]}) '
+                    f'("S.Trunc" {{0}} ((x : {t_id}) → B x)) '
+                    f'("S.Trunc.prop" {{0}} ((x : {t_id}) → B x)) '
+                    f'(λ {bvars[i]}. {inner}) (h {ctor_ids[i]})'
+                )
+            return ([
+                f"-- Finite-domain choice over nullary enumeration {t_id} (detected by AST structure): constructive (0 axioms!)",
+                f'{sanitize_ident(name)} : (B : {t_id} → Type 0) → ((x : {t_id}) → "S.Trunc" {{0}} (B x)) → "S.Trunc" {{0}} ((x : {t_id}) → B x)',
+                f"{sanitize_ident(name)} = λ B h. {inner}",
                 "",
-            ]
-        raise RuntimeError(f"Unsupported S-choice theorem: {name}")
+            ], False)
+
+        # Pattern 3: Direct kernel Expr compilation (eliminates `Nonempty.intro (Classical.choice h) -> h`;
+        # raises RuntimeError if `Classical.choice` escapes truncation!)
+        lps = d["levelParams"]
+        lp_s = " {" + " ".join(lps) + "}" if lps else ""
+        ty_s = self.emit_expr(ty, [])
+        val_s = self.emit_expr(val, [])
+        return ([
+            f"{sanitize_ident(name)}{lp_s} : {ty_s}",
+            f"{sanitize_ident(name)} = {val_s}",
+            "",
+        ], False)
 
     def compile(self) -> Tuple[str, List[str]]:
         """Compile module to AnTT `.core.antt`. Returns (code, antt_axioms_used)."""
         if self.is_classical_omega:
             return self._compile_classical_omega_module(), ["L.lem"]
+
+        # Map top-level decl strata for quick lookup
+        decl_stratum = {x["name"]: x["stratum"] for x in self.report["declarations"]}
+
+        body_lines: List[str] = []
+        used_ac_axiom = False
+
+        for d in self.decls:
+            kind = d["kind"]
+            name = d["name"]
+            if kind in ("ctor", "rec", "other"):
+                continue
+            if kind == "induct":
+                body_lines.extend(self._emit_induct(d))
+                continue
+            if decl_stratum.get(name) == "S-choice":
+                c_lines, used_ac = self._compile_eps_eliminated_choice(d)
+                body_lines.extend(c_lines)
+                used_ac_axiom = used_ac_axiom or used_ac
+                continue
+            lps = d["levelParams"]
+            lp_s = " {" + " ".join(lps) + "}" if lps else ""
+            ty_s = self.emit_expr(d["type"], [])
+            val_s = self.emit_expr(d["value"], [])
+            body_lines.append(f"{sanitize_ident(name)}{lp_s} : {ty_s}")
+            body_lines.append(f"{sanitize_ident(name)} = {val_s}")
+            body_lines.append("")
 
         lines: List[str] = [
             f"-- Translated from Lean 4 module {self.ns} by lean2antt_strat.py",
@@ -1849,32 +1986,13 @@ class StratifiedCompiler:
             lines.append(PRELUDE_OR_BASIC)
         if self.uses_quot:
             lines.append(PRELUDE_SETQUOT)
-        if self.uses_choice:
-            lines.append(PRELUDE_CHOICE_AC)
+        if self.uses_choice or (self.ext_consts & {"Nonempty", "Nonempty.intro"}):
+            lines.append(PRELUDE_TRUNC)
+        if used_ac_axiom:
+            lines.append(PRELUDE_AC_AXIOM)
             antt_axioms.append("S.ac")
 
-        # Map top-level decl strata for quick lookup
-        decl_stratum = {x["name"]: x["stratum"] for x in self.report["declarations"]}
-
-        for d in self.decls:
-            kind = d["kind"]
-            name = d["name"]
-            if kind in ("ctor", "rec", "other"):
-                continue
-            if kind == "induct":
-                lines.extend(self._emit_induct(d))
-                continue
-            if decl_stratum.get(name) == "S-choice":
-                lines.extend(self._compile_eps_eliminated_choice(d))
-                continue
-            lps = d["levelParams"]
-            lp_s = " {" + " ".join(lps) + "}" if lps else ""
-            ty_s = self.emit_expr(d["type"], [])
-            val_s = self.emit_expr(d["value"], [])
-            lines.append(f"{sanitize_ident(name)}{lp_s} : {ty_s}")
-            lines.append(f"{sanitize_ident(name)} = {val_s}")
-            lines.append("")
-
+        lines.extend(body_lines)
         return "\n".join(lines), antt_axioms
 
 

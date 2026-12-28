@@ -7,9 +7,9 @@ Having established forward soundness, conservativity boundaries, $\eps$-eliminat
 Define $\CCTTHSet$ to be the subcalculus of $\CCTTO + \etabot + \lem + \ac$ comprising Stratum~$\StratL$ together with set-level Stratum~$\StratSh$:
 \begin{itemize}
   \item $\Pi$-types, $n$-ary records, algebraic \code{data} types, and strict propositions $\Om$/$\El$ with $\etabot$;
-  \item path types $\Path_A(a, b)$ together with $\coe$, $\hcom$, and $\com$ restricted to types $A$ carrying an $\IsSet$ or $\IsProp$ witness;
+  \item path types $\Path_A(a, b)$ together with $\coe$, $\hcom$, and $\com$, with $\IsSet(A)$ witnesses (\code{hsetWitness}) and path irrelevance restricted via an explicit inductive syntactic predicate \code{IsHSetH} covering $\Om$, $\El$, $\Empty$, $\Unit$, $\Bool$, $\Nat$, $\Pi$, $\Sigma$, $\mathsf{rec}_1$, $\Path$, $\Trunc{-}$, and $0$-truncated quotients---explicitly \emph{excluding} universes $\Type_u$;
   \item propositional truncation $\Trunc{A}$ and $0$-truncated HIT set quotients $A / R$;
-  \item classical axioms $\lem$ (on hProps) and $\ac$ (on hSets);
+  \item classical axioms $\lem$ (on hProps) and $\ac$ (requiring explicit $\IsSet(A)$ and $\forall a, \IsSet(B\, a)$ witnesses);
   \item \emph{excluding} non-hSet higher inductive path constructors (such as $S^1.\loopcon$) and univalent $V$-types (\code{V}, \code{Vin}, \code{Vproj}).
 \end{itemize}
 
@@ -34,11 +34,11 @@ For every derivation in $\CCTTHSet$ (mechanized in \code{ReverseHSet.bwdHSet\_so
 \end{theorem}
 
 \begin{proof}[Proof outline]
-By mutual induction on typing and conversion derivations in $\CCTTHSet$ (mechanized in \code{formal/CicCubical/ReverseHSet.lean} using only \code{[propext, Quot.sound]}---zero \code{Classical.choice} needed for the soundness proof itself!). Strict $\etabot$ and $\El$-irrelevance (\code{CcttHSet.el\_proof\_irrel}) translate directly to $\CICS$'s \rulelbl{Prop-Irrel}; $\Path$ symmetry, transitivity, $\mathsf{ap}$, and $\coe$ translate to $\Eq.\mathsf{symm}$, $\Eq.\mathsf{trans}$, $\mathsf{congrArg}$, and $\Eq.\mathsf{rec}$; $\Trunc{-}$ elimination maps to $\Nonempty$ elimination; and $0$-truncated HIT quotients map to $\Quot.\mathsf{mk}/\mathsf{lift}/\mathsf{ind}/\mathsf{sound}$ (with $\Quot.\mathsf{lift}$-$\beta$ holding definitionally).
+By mutual induction on typing and conversion derivations in $\CCTTHSet$ (mechanized in \code{formal/CicCubical/ReverseHSet.lean}). Note the distinction between \emph{metatheory} and \emph{object-language} axioms: the Lean~4 metatheory proof of \code{bwdHSet\_sound} uses only \code{[propext, Quot.sound]} (zero metatheory \code{Classical.choice}), while the translated object-language $\CICS$ terms may invoke \code{CicS.choice} (for $\Trunc{-}$-elim, $\lem$, $\ac$) and \code{emAx} (for $\lem$ and $\mathsf{qSound}$). Strict $\etabot$ and $\El$-irrelevance (\code{CcttHSet.el\_proof\_irrel}) translate directly to $\CICS$'s \rulelbl{Prop-Irrel}; $\Path$ symmetry, transitivity, $\mathsf{ap}$, and $\coe$ translate to $\Eq.\mathsf{symm}$, $\Eq.\mathsf{trans}$, $\mathsf{congrArg}$, and $\Eq.\mathsf{rec}$; $\Trunc{-}$ elimination maps to $\Nonempty$ elimination; and $0$-truncated HIT quotients map to $\Quot.\mathsf{mk}/\mathsf{lift}/\mathsf{ind}/\mathsf{sound}$ (with $\Quot.\mathsf{lift}$-$\beta$ holding definitionally).
 \end{proof}
 
-\paragraph{Application to Conservativity (Theorem~\ref{thm:cons-typeEqFree}).}
-Combining $\fwds{-}$ with $\bwdh{-}$ (and semantic evaluation on $\StratL$- and type-equality-free $\StratS$-statements, mechanized in \code{eval\_noUnivOrEmpty2\_eq} and \code{conservativityS\_typeEqFree}) establishes the positive half of Theorem~3: whenever a closed type-equality-free $\CICS$ proposition $\varphi$ is provable in $\CCTTHSet$, $\varphi$ cannot distinguish the tagged-empty vs.\ collapsed-empty models and translates faithfully back into $\CICS$.
+\paragraph{Connection to Theorem~\ref{thm:cons-typeEqFree}.}
+Pairing \cref{thm:bwdHSet} with semantic evaluation across the coded and tagged ZFC models (\code{eval\_\allowbreak noUnivOrEmpty2\_eq}) yields \cref{thm:cons-typeEqFree} (\code{reverseSoundness\_\allowbreak and\_\allowbreak modelInvariance}): closed $\CCTTHSet$ theorems translate soundly back to $\CICS + \code{em}$, and universe-free (\code{NoUnivOrEmpty2}) propositions are invariant between the coded and tagged models, while full syntactic conservativity in the presence of impredicative Leibniz type predicates remains open (\cref{rem:leibniz}).
 
 \subsection{Strict Separation of Stratum \texorpdfstring{$\StratH$}{H} (Theorem~6b)}
 
@@ -54,22 +54,27 @@ For every context $\Gamma$, type $\Gamma \vdash A : \Type_u$, element $\Gamma \v
 Because $\Eq_A(x, x) : \Prop$, both $p$ and $\rfl_x$ have the same $\Prop$ type, so \textsc{Prop-Irrel} yields $\Gamma \vdash p \equiv \rfl_x : \Eq_A(x, x)$, whence $\rfl_p$ inhabits $\Eq_{\Eq_A(x,x)}(p, \rfl_x)$.
 \end{proof}
 
-\begin{theorem}[Homotopy Obstruction for Stratum $\StratH$]\label{thm:homotopy-obstr}
-Let $\mathsf{CCTT}_{\StratH}$ be any extension of $\CCTTO$ containing a type $S$ with a point $x_0 : S$ and a non-trivial loop $\ell : \Path_S(x_0, x_0)$ such that $\mathsf{CCTT}_{\StratH} \vdash \neg\,\Path_{\Path_S(x_0, x_0)}(\ell, \refl_{x_0})$ (for example, $S = S^1$ or $S = \Type_0$ via univalence on $\Bool$; mechanized in \code{ReverseHSet.homotopy\_obstruction}). Then there is \textbf{no} typing-preserving translation $\Phi : \mathsf{CCTT}_{\StratH} \to \CICS$ that:
+\begin{theorem}[Homotopy Obstruction for $\Path \mapsto \Eq$-Preserving Translations]\label{thm:homotopy-obstr}
+Let $\mathsf{CCTT}_{\StratH}$ be any extension of $\CCTTO$ containing a type $S$ with a point $x_0 : S$ and a non-trivial loop $\ell : \Path_S(x_0, x_0)$ such that $\mathsf{CCTT}_{\StratH} \vdash \neg\,\Path_{\Path_S(x_0, x_0)}(\ell, \refl_{x_0})$ (for example, $S = S^1$ or $S = \Type_0$ via univalence on $\Bool$). Let $\Phi : \mathsf{CCTT}_{\StratH} \to \CICS$ be any typing-preserving translation that:
 \begin{enumerate}
   \item maps cubical paths to native Lean equality: $\Phi(\Path_A(a, b)) = \Eq_{\Phi(A)}(\Phi(a), \Phi(b))$,
   \item preserves reflexivity: $\Phi(\refl_a) = \rfl_{\Phi(a)}$, and
-  \item preserves negation and consistency ($\Phi(\bot) = \Empty$, assuming $\CICS$ is consistent).
+  \item preserves arrows, $\Empty$, and $\Type_0$.
 \end{enumerate}
+Then:
+\begin{itemize}
+  \item[\emph{(a)}] For unbounded $\CICS$, any such $\Phi$ forces inconsistency $\exists t,\, \vdash_{\CICS} t : \Empty$ (\code{homotopy\_\allowbreak obstruction\_\allowbreak cicS}, zero axioms).
+  \item[\emph{(b)}] For level-bounded $\CICS^{\le 1}$ (\code{HasTypeS1}, covering $S^1 : \Type_0$ and $\Prop : \Type_0 : \Type_1$), no such $\Phi$ exists unconditionally (\code{homotopy\_obstruction}, proved via our $V.\{1\}$ ZFC consistency model).
+\end{itemize}
 \end{theorem}
 \begin{proof}
-Suppose such a translation $\Phi$ existed. Translating the $\mathsf{CCTT}_{\StratH}$ theorem $\neg\,\Path_{\Path_S(x_0, x_0)}(\ell, \refl_{x_0})$ yields a closed $\CICS$ proof term
+Translating the $\mathsf{CCTT}_{\StratH}$ theorem $\neg\,\Path_{\Path_S(x_0, x_0)}(\ell, \refl_{x_0})$ yields a closed $\CICS$ proof term
 \[
   \vdash_{\CICS} \Phi(h) \;:\; \Eq_{\Eq_{\Phi(S)}(\Phi(x_0), \Phi(x_0))}(\Phi(\ell), \rfl_{\Phi(x_0)}) \to \Empty.
 \]
-Applying $\Phi(h)$ to the uniform UIP witness $\rfl_{\Phi(\ell)}$ (\cref{lem:cic-uip}) derives $\vdash_{\CICS} \Empty$, contradicting the consistency of $\CICS$ (established in our set model).
+Applying $\Phi(h)$ to the uniform UIP witness $\rfl_{\Phi(\ell)}$ (\cref{lem:cic-uip}) derives $\vdash_{\CICS} \Empty$, proving~(a). For~(b), evaluating in our $V.\{1\}$ ZFC model of $\CICS^{\le 1}$ refutes $\Empty$, yielding an unconditional contradiction (bounding levels at $\le 1$ is again required by G\"odel's Second Incompleteness Theorem inside Lean~4 without extra large-cardinal axioms).
 \end{proof}
 
-\begin{remark}[Practical implication for bidirectional interoperability]
-Theorem~\ref{thm:homotopy-obstr} does \emph{not} mean that $S^1$ cannot be simulated in Lean~4 via an explicit setoid or higher-categorical encoding (e.g., modeling $\Path$ as a user-defined structure rather than Lean's $\Eq$); rather, it proves that \emph{equality-preserving} reverse translation stops precisely at the boundary between $\CCTTHSet$ and $\StratH$. This directly dictates the architecture of our reverse translator \code{tool/antt2lean.py}: it runs a syntactic Stratum~$\StratH$ detector over the dependency closure of every exported AnTT item, accepting $\StratL + \StratSh$ into native Lean~4 $\Eq$/$\Quot$ and cleanly rejecting any closure mentioning higher \code{PathCon} constructors or univalent \code{V}-types.
+\begin{remark}[Scope of the obstruction: $\Path \mapsto \Eq$ specifically]
+Theorem~\ref{thm:homotopy-obstr} specifically rules out \emph{equality-preserving} translations mapping $\Path$ directly to Lean~4's native $\Prop$-valued $\Eq$. It deliberately leaves open non-$\Eq$ encodings of Stratum~$\StratH$ inside Lean~4---such as setoid, groupoid, simplicial, or higher-categorical models where $\Path$ is represented by a user-defined structure rather than $\Eq$. Practically, this boundary dictates the architecture of our reverse translator \code{tool/antt2lean.py}: it runs a syntactic Stratum~$\StratH$ detector over the dependency closure of every exported AnTT item, accepting $\StratL + \StratSh$ into native Lean~4 $\Eq$/$\Quot$ and cleanly rejecting any closure mentioning higher \code{PathCon} constructors or univalent \code{V}-types.
 \end{remark}

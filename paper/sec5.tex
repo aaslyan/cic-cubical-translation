@@ -1,9 +1,9 @@
 \section{Relative Consistency via Classical Kan Cubical Sets}\label{sec:consistency}
 
-AnTT's documentation notes that constructive presheaf models of cubical type theory refute excluded middle, leaving open whether $\CCTTO + \etabot + \lem + \ac$ is consistent at all~\cite{anthropic2026antt}. In this section we resolve this gap completely in $\ZFC$ augmented with a countable strictly increasing chain of Grothendieck universes $\omega \in \mathcal{U}_0 \in \mathcal{U}_1 \in \mathcal{U}_2 \in \cdots$. We first pinpoint the exact presheaf obstruction (\cref{sec:presheaf-obstr}), then construct the classical Kan cubical-set model $\cSetKan$ validating $\etabot$, $\lem$, $\ac$, univalent $V$-types, and HITs simultaneously (\cref{sec:kan-model}), and finally combine $\cSetKan$ with Theorem~\ref{thm:eps-elim} to conclude relative consistency with $\eps$ (\cref{sec:consistency-cor}).
+AnTT's documentation notes that constructive presheaf models of cubical type theory refute excluded middle, leaving open whether $\CCTTO + \etabot + \lem + \ac$ admits a consistent model~\cite{anthropic2026antt}. In this section we give a pen-and-paper semantic construction in $\ZFC$ augmented with a countable strictly increasing chain of Grothendieck universes $\omega \in \mathcal{U}_0 \in \mathcal{U}_1 \in \mathcal{U}_2 \in \cdots$, building on the equivariant Cartesian cubical model category of Awodey~\cite{awodey2023cartesian} and Awodey--Cavallo--Coquand--Riehl--Sattler (ACCRS)~\cite{awodey2024cubical} together with established CwF semantics for Cartesian cubical sets. We first pinpoint the exact presheaf obstruction (\cref{sec:presheaf-obstr}), then verify how $\etabot$, $\lem$, $\ac$, univalent $V$-types, and HITs coexist in $\cSetKan$ (\cref{sec:kan-model}), and finally combine this model with Theorem~\ref{thm:eps-elim} to obtain relative consistency with $\eps$ (\cref{sec:consistency-cor}).
 
-\begin{remark}[Layer attribution]
-The full Grothendieck-universe Cisinski/Kan model construction below is proved pen-and-paper in $\ZFC + \{\mathcal{U}_n\}_{n \in \omega}$ (archived standalone in \code{paper/\allowbreak proofs/\allowbreak consistency-model.md}). Its three critical structural mechanisms---(i)~strict initiality of $\emptyset$ and derived judgmental proof irrelevance of $\El(p)$, (ii)~Cartesian cube contraction and path-component constancy yielding a natural classical $\Dec$ splitting for Kan hProps, and (iii)~coexistence of $\lem$ and $\ac$ with a non-degenerate $1$-type ($\mathbf{B}\mathbb{Z}$ with $\loopcon \neq \refl$)---are additionally machine-checked in Lean~4 (\code{formal/\allowbreak CicCubical/\allowbreak ModelCore.lean}).
+\begin{remark}[Honest scope and layer attribution]
+The full Grothendieck-universe equivariant Cartesian Kan model construction below (including full $\hcom$, equivariance, Hofmann--Streicher univalent universes, and HITs) is proved \emph{pen-and-paper} in $\ZFC + \{\mathcal{U}_n\}_{n \in \omega}$ (also archived in \code{paper/\allowbreak proofs/\allowbreak consistency-model.md}); it targets our idealized core calculus $\CCTTO + \etabot + \lem + \ac$ rather than serving as a completed standalone consistency proof of all of AnTT's full implementation. Specifically, \code{formal/\allowbreak CicCubical/\allowbreak ModelCore.lean} machine-checks: (i)~the Cartesian cube category $\cube$ and the presheaf obstruction to $\lem$; (ii)~strict initiality of $\emptyset$, $\etabot$, \rulelbl{X1} locality, and strict $\El$-irrelevance; (iii)~\code{KanCoe} ($\coe$ + reflexivity) and Cartesian cube contraction yielding classical $\Dec$-splitting for strict propositions; (iv)~\code{hset\_ac} for discrete constant families; and (v)~the concrete presheaf $\mathbf{B}\mathbb{Z}$ with $\loopcon \neq \refl$. Full $\hcom$, Sattler's equivariance condition, univalent universes, and HITs remain pen-and-paper.
 \end{remark}
 
 \subsection{Presheaf Obstruction to \texorpdfstring{$\lem$}{lem}}\label{sec:presheaf-obstr}
@@ -33,25 +33,25 @@ Classicality of the metatheory alone does \emph{not} validate $\lem$: the subter
 \subsubsection{Cofibrations \texorpdfstring{$\FF$}{F}, Locality (\textnormal{\textsc{X1}}), and the Cisinski Model Structure}
 In $\psh{\cube}$ over $\ZFC + \{\mathcal{U}_\ell\}$, we interpret the cofibration classifier $\FF$ as the full subobject classifier $\Omega_{\mathrm{psh}}$---that is, cofibrations over $\Gamma$ are \textbf{all monomorphisms} $\varphi : \Gamma.\varphi \hookrightarrow \Gamma$ in $\psh{\cube}$. Every face equation $(r = s)$ is an equalizer (hence a monomorphism), every monomorphism is levelwise decidable in $\ZFC$, and $\forall_\II : \mathrm{Sub}(\Gamma \times \II) \to \mathrm{Sub}(\Gamma)$ preserves monomorphisms. Moreover, cofibration locality (\textsc{X1}) holds strictly because finite limits and colimits in $\psh{\cube}$ are computed pointwise in $\Set$, where $S_1 \cup S_2$ is the strict pushout of $S_1 \leftarrow S_1 \cap S_2 \rightarrow S_2$ (and $\Gamma.\bot = \emptyset$ is strictly initial).
 
-By Cisinski's theory of strict test categories~\cite{cisinski2006,maltsiniotis2009,sattler2017equivalence,awodey2023cartesian}:
+A key subtlety in Cartesian cubical homotopy theory is that \emph{plain} (non-equivariant) Cartesian $(\coe, \hcom)$ fibrations on $\psh{\cube}$ do \emph{not} yield the Cisinski model structure Quillen equivalent to $\sSet_{\mathrm{KQ}}$ and $\Top$ without Sattler's equivariance condition~\cite{awodey2023cartesian,awodey2024cubical}. We therefore work in the \textbf{equivariant Cartesian cubical model structure} of Cisinski~\cite{cisinski2006}, Awodey~\cite{awodey2023cartesian}, and ACCRS~\cite{awodey2024cubical}:
 
-\begin{theorem}[Classical Cisinski Model Structure on $\psh{\cube}$]\label{thm:cisinski}
+\begin{theorem}[Classical Equivariant Cartesian Kan Model Structure on $\psh{\cube}$~\cite{cisinski2006,awodey2023cartesian,awodey2024cubical}]\label{thm:cisinski}
 In classical $\ZFC$, $\psh{\cube}$ carries a cofibrantly generated, proper, Cartesian closed Cisinski model structure in which:
 \begin{itemize}
   \item \textbf{Cofibrations} are all monomorphisms (in particular, every object $\Gamma \in \psh{\cube}$ is cofibrant);
   \item \textbf{Weak equivalences} are maps whose geometric realization is a weak homotopy equivalence;
-  \item \textbf{Fibrations} (classical Kan fibrations) are maps admitting uniform Cartesian coercion ($\coe$) and homogeneous composition ($\hcom$) against $\FF = \mathrm{Mono}$~\cite{orton2018axioms,abcfhl2021,awodey2024cubical};
+  \item \textbf{Fibrations} (equivariant Cartesian Kan fibrations) are the maps admitting \emph{equivariant} uniform Cartesian coercion ($\coe$) and \emph{equivariant} uniform homogeneous composition ($\hcom$) against $\FF = \mathrm{Mono}$ (satisfying Sattler's equivariance condition under cube symmetries~\cite{awodey2023cartesian,awodey2024cubical});
   \item \textbf{Trivial fibrations} have the right lifting property against all monomorphisms;
   \item The model structure is Quillen equivalent to $\sSet_{\mathrm{KQ}}$ and $\Top$.
 \end{itemize}
 \end{theorem}
 
-Types at level $\ell$ over $\Gamma$ are $\mathcal{U}_\ell$-small presheaves $A \in \psh{\int \Gamma}$ equipped with chosen natural $(\coe, \hcom)$ structures satisfying strict regularity ($\coe^{r \rightsquigarrow r}(a) = a$, $\hcom^{r \rightsquigarrow r}(a_0) = a_0$) and strict cofibration boundary equations. By established CwF constructions~\cite{abcfhl2021,sterling2021thesis,cavallo2019hits,licata2018internal,hofmann1997universes}, $\cSetKan$ validates $\Pi$ (strict $\beta\eta$), $n$-ary records (strict $\beta\eta$), extension/path types, Hofmann--Streicher univalent universes $\mathbf{U}_\ell : \mathbf{U}_{\ell+1}$ with $V$-types and $\fhcom$, and indexed/higher inductive types ($S^1$, $\Trunc{-}$, $0$-truncated quotients) within each $\mathcal{U}_\ell$.
+Types at level $\ell$ over $\Gamma$ are $\mathcal{U}_\ell$-small presheaves $A \in \psh{\int \Gamma}$ equipped with chosen natural, equivariant $(\coe, \hcom)$ structures satisfying strict regularity ($\coe^{r \rightsquigarrow r}(a) = a$, $\hcom^{r \rightsquigarrow r}(a_0) = a_0$) and strict cofibration boundary equations. Building on established CwF constructions for Cartesian cubical sets~\cite{abcfhl2021,sterling2021thesis,cavallo2019hits,licata2018internal,hofmann1997universes,awodey2024cubical}, $\cSetKan$ validates $\Pi$ (strict $\beta\eta$), $n$-ary records (strict $\beta\eta$), extension/path types, Hofmann--Streicher univalent universes $\mathbf{U}_\ell : \mathbf{U}_{\ell+1}$ with $V$-types and $\fhcom$, and indexed/higher inductive types ($S^1$, $\Trunc{-}$, $0$-truncated quotients) within each $\mathcal{U}_\ell$.
 
 \subsubsection{Strict Empty-Type \texorpdfstring{$\etabot$}{eta-bot} and Proof Irrelevance of \texorpdfstring{$\El(p)$}{El(p)}}
 
-\begin{theorem}[Strict Initiality and Kan Fibrancy of $\emptyset$]\label{thm:empty-kan}
-Over any $\Gamma \in \psh{\cube}$ (mechanized in \code{ModelCore.empty\_strict\_initial}, \code{el\_strict\_irrel}), the empty presheaf $\emptyset_\Gamma([n], \gamma) := \emptyset$ lies in $\mathbf{U}_0$, carries a unique strictly natural $(\coe, \hcom)$ structure (empty functions, satisfying all laws vacuously), is compatible with \rulelbl{X1} locality, and validates strict judgmental $\etabot$: any $\Gamma \vdash u : \bot$ forces $\Gamma([n]) = \emptyset$ for all $[n]$, so any two sections $\llbracket t_1 \rrbracket, \llbracket t_2 \rrbracket$ of any type over $\Gamma$ are identical empty-domain families. Consequently, with $\Om := \mathbf{2}$ (constant discrete Kan complex) and $\El(p) := \mathsf{record}\{\mathsf{holds} : \Path_\Om(p, \mathsf{false}) \to \bot\}$, any two sections $\llbracket u \rrbracket, \llbracket v \rrbracket$ of $\El(p)$ are \emph{strictly equal} in $\cSetKan$.
+\begin{theorem}[Strict Initiality and Equivariant Kan Fibrancy of $\emptyset$]\label{thm:empty-kan}
+Over any $\Gamma \in \psh{\cube}$ (mechanized in \code{ModelCore.empty\_strict\_initial}, \code{el\_strict\_irrel}), the empty presheaf $\emptyset_\Gamma([n], \gamma) := \emptyset$ lies in $\mathbf{U}_0$, carries a unique strictly natural and vacuously equivariant $(\coe, \hcom)$ structure (empty functions, satisfying all laws vacuously), is compatible with \rulelbl{X1} locality, and validates strict judgmental $\etabot$: any $\Gamma \vdash u : \bot$ forces $\Gamma([n]) = \emptyset$ for all $[n]$, so any two sections $\llbracket t_1 \rrbracket, \llbracket t_2 \rrbracket$ of any type over $\Gamma$ are identical empty-domain families. Consequently, with $\Om := \mathbf{2}$ (constant discrete Kan complex) and $\El(p) := \mathsf{record}\{\mathsf{holds} : \Path_\Om(p, \mathsf{false}) \to \bot\}$, any two sections $\llbracket u \rrbracket, \llbracket v \rrbracket$ of $\El(p)$ are \emph{strictly equal} in $\cSetKan$.
 \end{theorem}
 
 \subsubsection{Validity of \texorpdfstring{$\lem$}{lem} on Kan hProp Fibrations}
@@ -85,20 +85,25 @@ By \cref{lem:cube-contr}(2), classical $\ZFC$ partitions $\Gamma := \mathbf{U}_\
   \item On $\Gamma^-$, $\Dec(A)(\gamma) = \{\mathrm{inr}(\emptyset_{\mathrm{fun}})\}$ is strictly a singleton, so any partial section $u : S \to \Dec(A)$ extends uniquely.
   \item On $\Gamma^+$, choose any $a_0 \in A([n], \gamma)$ (non-empty by definition). Any partial section $u : S \to \Dec(A)$ factors through $\mathrm{inl}(A)$ as $u' : S \to A$. Using $h_\gamma$, form the partial path $p(i) := h_\gamma(a_0|_S, u')(i)$ on $S$. Since $S \in \mathrm{Mono} = \FF$, homogeneous composition yields $a := \hcom^{0 \rightsquigarrow 1}_{A(\gamma)}[S \mapsto p]\, a_0 \in A([n], \gamma)$ with $a|_S = u'$ strictly, so $\mathrm{inl}(a)$ extends $u$.
 \end{itemize}
-Thus $\pi_{\Dec}$ is a trivial fibration. Since every object of $\psh{\cube}$ is cofibrant ($\emptyset \hookrightarrow \mathbf{U}_\ell^{\mathrm{Prop}}$ is a monomorphism), lifting produces a strictly natural global section $\lem_\ell$ stable under pullback.
+Thus $\pi_{\Dec}$ has the right lifting property against all monomorphisms directly via $\hcom$ (without appealing to spaces). Since every object of $\psh{\cube}$ is cofibrant ($\emptyset \hookrightarrow \mathbf{U}_\ell^{\mathrm{Prop}}$ is a monomorphism), lifting produces a strictly natural global section $\lem_\ell$ in $\psh{\cube}$---automatically equivariant under all cube symmetries and strictly stable under pullback.
 \end{proof}
 
 \subsubsection{Validity of Set-Level \texorpdfstring{$\ac$}{ac} and Non-Degeneracy of Stratum \texorpdfstring{$\StratH$}{H}}
 
-\begin{theorem}[Validity of $\ac$ in $\cSetKan$]\label{thm:ac-valid}
+\begin{theorem}[Validity of $\ac$ in $\cSetKan$ via Direct $\hcom$ Lifting]\label{thm:ac-valid}
 Let $\mathbf{U}_\ell^{\mathrm{Set}} := \sum_{(A : \mathbf{U}_\ell)} \IsSet(A)$ and
 \[
   \mathcal{AC}_\ell \;:=\; \sum_{(A : \mathbf{U}_\ell^{\mathrm{Set}})} \sum_{(B : A \to \mathbf{U}_\ell^{\mathrm{Set}})} \Pi_{a : A} \Trunc{B(a)}.
 \]
-The Kan hProp fibration $\pi_{\mathrm{AC}} : \Trunc{\Pi_{a : A} B(a)} \to \mathcal{AC}_\ell$ is a trivial fibration in $\psh{\cube}$, yielding a strictly natural global section $\ac_\ell$.
+The Kan hProp fibration $\pi_{\mathrm{AC}} : \Trunc{\Pi_{a : A} B(a)} \to \mathcal{AC}_\ell$ has the right lifting property against all monomorphisms directly via $\hcom$, yielding a strictly natural (and hence equivariant) global section $\ac_\ell$.
 \end{theorem}
 \begin{proof}
-Since $\Trunc{\Pi_{a : A} B(a)}$ is a Kan hProp fibration, by \cref{thm:cisinski} it suffices to show that every $0$-cube fiber $(A, B, H) \in \mathcal{AC}_\ell([0])$ has $\Pi_{a : A} B(a)$ inhabited (making every $0$-cube fiber of $\pi_{\mathrm{AC}}$ contractible, hence $\pi_{\mathrm{AC}}$ a weak equivalence and trivial fibration lifting against $\emptyset \hookrightarrow \mathcal{AC}_\ell$). Because $A$ is a $0$-truncated Kan complex ($\pi_k(A) = 0$ for $k \ge 1$), by \cref{lem:cube-contr} $A$ decomposes strictly as $A = \bigsqcup_{c \in \pi_0(A)} A_c$ into contractible connected components. Using $\ZFC$ choice, pick $a_c \in A_c([0])$ and $b_c \in B(a_c)([0])$ (inhabited by $H(a_c)$) for each $c \in \pi_0(A)$. Let $B_c^\circ \subseteq B|_{A_c}$ be the connected component of $b_c$ over $A_c$. Because $B$ is fiberwise an hSet, each fiber of $B_c^\circ \to A_c$ is a single path component of a $0$-truncated Kan complex, hence contractible! Thus $B_c^\circ \to A_c$ is a trivial fibration over the cofibrant object $A_c$, yielding a strictly natural section $s_c : A_c \to B_c^\circ \hookrightarrow B|_{A_c}$. Amalgamating $\{s_c\}_{c \in \pi_0(A)}$ across $A = \bigsqcup_c A_c$ gives $s \in (\Pi_{a:A} B(a))([0])$, hence $|s|_1 \in \Trunc{\Pi_{a:A} B(a)}([0])$.
+Fix any $0$-cube $(A, B, H) \in \mathcal{AC}_\ell([0])$. By \cref{lem:cube-contr}(2), $A$ decomposes strictly in $\psh{\cube}$ as $A = \bigsqcup_{c \in \pi_0(A)} A_c$ into connected sub-Kan complexes. Using $\ZFC$ choice, pick $a_c \in A_c([0])$ and $b_c \in B(a_c)([0])$ (inhabited by $H(a_c)$) for each $c \in \pi_0(A)$, and let $B_c^\circ \subseteq B|_{A_c}$ be the connected component of $b_c$ inside the total space of $B|_{A_c} \to A_c$. We verify directly that $B_c^\circ \to A_c$ is a \emph{fiberwise inhabited Kan hProp}:
+\begin{itemize}
+  \item \emph{Fiberwise inhabited:} Every $\alpha \in A_c([n])$ connects to $a_c$ by a zig-zag of edges in $A_c$; transporting $b_c$ along those edges via $\coe$ and lifting across the cube via \cref{lem:cube-contr}(1) produces an element in $B_c^\circ([n], \alpha)$.
+  \item \emph{Fiberwise hProp:} Given $y_1, y_2 \in B_c^\circ([n], \alpha)$, their total-space connecting path in $B|_{A_c}$ projects to a base loop $\omega : \Path_{A_c}(\alpha, \alpha)$. Because $A$ is $0$-truncated ($\IsSet(A)$), $\omega$ is path-equal to $\refl_\alpha$; transporting along that base homotopy yields a vertical fiber path $p : \Path_{B(\alpha)}(y_1, y_2)$ inside $B_c^\circ(\alpha)$.
+\end{itemize}
+Consequently, $B_c^\circ \to A_c$ satisfies the right lifting property against every monomorphism $S \hookrightarrow \mathbf{y}([n])$ via the exact same $3$-line $\hcom$ lift as \cref{thm:lem-valid} (no appeal to spaces needed!). Lifting $\emptyset \hookrightarrow A_c$ yields a strictly natural section $s_c : A_c \to B_c^\circ \hookrightarrow B|_{A_c}$; amalgamating $\{s_c\}_{c \in \pi_0(A)}$ across $A = \bigsqcup_c A_c$ produces $s \in (\Pi_{a:A} B(a))([0])$, hence $|s|_1 \in \Trunc{\Pi_{a:A} B(a)}([0])$. By \cref{lem:cube-contr}(1), every $[n]$-cube fiber of the Kan hProp fibration $\pi_{\mathrm{AC}}$ is inhabited, so the same $3$-line $\hcom$ lift (using $\mathsf{squash}_1$) proves $\pi_{\mathrm{AC}}$ lifts against all monomorphisms, yielding a strictly natural, equivariant global section $\ac_\ell$.
 \end{proof}
 
 \begin{figure}[t]
@@ -127,13 +132,13 @@ Since $\Trunc{\Pi_{a : A} B(a)}$ is a Kan hProp fibration, by \cref{thm:cisinski
   \node[cell, draw=stratumSbd, fill=stratumSbg, right=0.65cm of c2] (c3)
     {\textbf{Kan hSets ($\ac$)}\\[4pt]
      $A = \bigsqcup_{c \in \pi_0(A)} A_c$\\
-     $B_c^\circ \to A_c$ trivial fib.\\[4pt]
-     $\pi_{\mathrm{AC}}$ trivial fib.\\
-     $\Rightarrow$ natural $\ac_\ell$};
+     $B_c^\circ \to A_c$ ($\hcom$ lift)\\[4pt]
+     $\pi_{\mathrm{AC}}$ ($\hcom$ lift)\\
+     $\Rightarrow$ equivariant $\ac_\ell$};
 
   \node[cell, draw=stratumHbd, fill=stratumHbg, right=0.65cm of c3] (c4)
     {\textbf{Higher Types ($\StratH$)}\\[4pt]
-     $\cSetKan \simeq_Q \sSet_{\mathrm{KQ}} \simeq_Q \Top$\\
+     $\cSetKan \simeq_Q \Top$ (ACCRS)\\
      $V$-types (univalence)\\[4pt]
      $\mathbf{B}\mathbb{Z},\, S^1 \in \mathbf{U}_0$\\
      $\pi_1(S^1) \cong \mathbb{Z}$ ($\loopcon \neq \refl$)};
@@ -145,7 +150,7 @@ Since $\Trunc{\Pi_{a : A} B(a)}$ is a Kan hProp fibration, by \cref{thm:cisinski
 
   % Header and bottom note aligned to c1..c4 span
   \node[font=\bfseries\small, anchor=south west] (hdr) at ([yshift=7pt]c1.north west)
-    {Classical Kan Cubical-Set Model $\cSetKan$ inside $\psh{\cube} = \Set^{\cube^{\mathrm{op}}}$ ($\ZFC + \{\mathcal{U}_n\}_{n \in \omega}$, $\FF = \mathrm{Mono}$)};
+    {Classical Equivariant Kan Model $\cSetKan$ inside $\psh{\cube} = \Set^{\cube^{\mathrm{op}}}$ ($\ZFC + \{\mathcal{U}_n\}_{n \in \omega}$, ACCRS~2024, $\FF = \mathrm{Mono}$)};
 
   \node[draw=stratumHbd, dashed, fill=white, rounded corners=3pt, font=\footnotesize, inner sep=4.5pt] (bot) at ($(c1.south west)!0.5!(c4.south east) + (0, -0.75cm)$)
     {Outside $\cSetKan$ (non-fibrant $\psh{\cube}$): subterminal $P(r) := (r = 0) \hookrightarrow \II$ has no $\coe^{0\rightsquigarrow 1}$ $\Rightarrow$ \textbf{refutes $\lem$} (Prop.~\ref{prop:presheaf-obstr})};

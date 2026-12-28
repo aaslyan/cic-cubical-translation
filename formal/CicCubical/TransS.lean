@@ -712,9 +712,11 @@ inductive Term : Type
   | squashIn (a : Term)
   | squashOut (A h : Term)
   | boolExt (p q hpq hqp : Term)
-  -- Propositional truncation `∥ A ∥₁` and global choice `eps`
+  -- Propositional truncation `∥ A ∥₁`, hSet witness for coded types, and global choice `eps`
+  | uIsSet (A : Term)
   | trunc (A : Term)
   | truncIn (a : Term)
+  | truncIsProp (A : Term)
   | eps (A h : Term)
   -- Base types & dependent type formers
   | empty
@@ -797,8 +799,10 @@ def ren (ρ : Nat → Nat) : Term → Term
   | .squashIn a => .squashIn (ren ρ a)
   | .squashOut A h => .squashOut (ren ρ A) (ren ρ h)
   | .boolExt p q hpq hqp => .boolExt (ren ρ p) (ren ρ q) (ren ρ hpq) (ren ρ hqp)
+  | .uIsSet A => .uIsSet (ren ρ A)
   | .trunc A => .trunc (ren ρ A)
   | .truncIn a => .truncIn (ren ρ a)
+  | .truncIsProp A => .truncIsProp (ren ρ A)
   | .eps A h => .eps (ren ρ A) (ren ρ h)
   | .empty => .empty
   | .emptyRec C e => .emptyRec (ren ρ C) (ren ρ e)
@@ -882,8 +886,10 @@ def subst (σ : Nat → Term) : Term → Term
   | .squashIn a => .squashIn (subst σ a)
   | .squashOut A h => .squashOut (subst σ A) (subst σ h)
   | .boolExt p q hpq hqp => .boolExt (subst σ p) (subst σ q) (subst σ hpq) (subst σ hqp)
+  | .uIsSet A => .uIsSet (subst σ A)
   | .trunc A => .trunc (subst σ A)
   | .truncIn a => .truncIn (subst σ a)
+  | .truncIsProp A => .truncIsProp (subst σ A)
   | .eps A h => .eps (subst σ A) (subst σ h)
   | .empty => .empty
   | .emptyRec C e => .emptyRec (subst σ C) (subst σ e)
@@ -943,6 +949,14 @@ def natStepTarget (C : Term) : Term := subst natStepSub C
 /-- Defined strict-prop decoding `El p := record { holds : (p ≡ false) → ⊥ }`. -/
 def El (p : Term) : Term := .rec1 (.pi (.path .omega p .ofalse) .empty)
 
+/-- Propositional contractibility (`IsProp A := Π (x y : A), Path A x y`). -/
+def isProp (A : Term) : Term :=
+  .pi A (.pi (shift A) (.path (shift (shift A)) (.var 1) (.var 0)))
+
+/-- 0-truncation (`IsSet A := Π (x y : A), IsProp (Path A x y)`). -/
+def isSet (A : Term) : Term :=
+  .pi A (.pi (shift A) (isProp (.path (shift (shift A)) (.var 1) (.var 0))))
+
 def arrow (A B : Term) : Term := .pi A (shift B)
 
 /-- Coded relation type `ElU (uPi A (uPi (shift A) uOmega))`. -/
@@ -992,7 +1006,7 @@ theorem ren_ext {ρ₁ ρ₂ : Nat → Nat} (h : ∀ x, ρ₁ x = ρ₂ x) :
   | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
   | bool | btrue | bfalse | nat | nzero => rfl
   | ElU A ih | vSet A ih | uEl A ih | uRec1 A ih | squash A ih | squashIn A ih
-  | trunc A ih | truncIn A ih | nsucc A ih | fst A ih | snd A ih | rec1 A ih
+  | uIsSet A ih | trunc A ih | truncIn A ih | truncIsProp A ih | nsucc A ih | fst A ih | snd A ih | rec1 A ih
   | mkRec1 A ih | proj1 A ih =>
     dsimp only [ren]; rw [ih h]
   | uEmpty1Rec C e ih1 ih2 | uEmpty2Rec C e ih1 ih2 | uQuot C e ih1 ih2
@@ -1039,7 +1053,7 @@ theorem subst_ext {σ₁ σ₂ : Nat → Term} (h : ∀ x, σ₁ x = σ₂ x) :
   | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
   | bool | btrue | bfalse | nat | nzero => rfl
   | ElU A ih | vSet A ih | uEl A ih | uRec1 A ih | squash A ih | squashIn A ih
-  | trunc A ih | truncIn A ih | nsucc A ih | fst A ih | snd A ih | rec1 A ih
+  | uIsSet A ih | trunc A ih | truncIn A ih | truncIsProp A ih | nsucc A ih | fst A ih | snd A ih | rec1 A ih
   | mkRec1 A ih | proj1 A ih =>
     dsimp only [subst]; rw [ih h]
   | uEmpty1Rec C e ih1 ih2 | uEmpty2Rec C e ih1 ih2 | uQuot C e ih1 ih2
@@ -1075,6 +1089,215 @@ theorem subst_ext {σ₁ σ₂ : Nat → Term} (h : ∀ x, σ₁ x = σ₂ x) :
 theorem ren_El (ρ : Nat → Nat) (p : Term) : ren ρ (El p) = El (ren ρ p) := rfl
 theorem subst_El (σ : Nat → Term) (p : Term) : subst σ (El p) = El (subst σ p) := rfl
 
+private theorem liftRen_comp (ρ₁ ρ₂ : Nat → Nat) :
+    ∀ x, liftRen ρ₁ (liftRen ρ₂ x) = liftRen (fun y => ρ₁ (ρ₂ y)) x
+  | 0 => rfl
+  | _ + 1 => rfl
+
+theorem ren_comp (ρ₁ ρ₂ : Nat → Nat) :
+    ∀ t, ren ρ₁ (ren ρ₂ t) = ren (fun x => ρ₁ (ρ₂ x)) t := by
+  intro t
+  induction t generalizing ρ₁ ρ₂ with
+  | var x => rfl
+  | type _ | U _ | V _ | vEmpty _ | uType _ | uOmega | uEmpty | uEmpty1 | uEmpty2
+  | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
+  | bool | btrue | bfalse | nat | nzero => rfl
+  | ElU _ ih | vSet _ ih | uEl _ ih | uRec1 _ ih | squash _ ih | squashIn _ ih
+  | uIsSet _ ih | trunc _ ih | truncIn _ ih | truncIsProp _ ih | nsucc _ ih | fst _ ih
+  | snd _ ih | rec1 _ ih | mkRec1 _ ih | proj1 _ ih =>
+    dsimp only [ren]; rw [ih]
+  | uEmpty1Rec _ _ ih1 ih2 | uEmpty2Rec _ _ ih1 ih2 | uQuot _ _ ih1 ih2
+  | squashOut _ _ ih1 ih2 | eps _ _ ih1 ih2 | emptyRec _ _ ih1 ih2
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | refl _ _ ih1 ih2 =>
+    dsimp only [ren]; rw [ih1, ih2]
+  | uPi _ _ ih1 ih2 | uSigma _ _ ih1 ih2 | pi _ _ ih1 ih2 | lam _ _ ih1 ih2
+  | sigma _ _ ih1 ih2 =>
+    dsimp only [ren]; rw [ih1, ih2, ren_ext (liftRen_comp ρ₁ ρ₂)]
+  | uExt _ _ _ ih1 ih2 ih3 | path _ _ _ ih1 ih2 ih3 | qMk _ _ _ ih1 ih2 ih3
+  | acc _ _ _ ih1 ih2 ih3 =>
+    dsimp only [ren]; rw [ih1, ih2, ih3]
+  | coeU _ _ _ _ ih1 ih2 ih3 ih4 | boolExt _ _ _ _ ih1 ih2 ih3 ih4
+  | pathSym _ _ _ _ ih1 ih2 ih3 ih4 | accIn _ _ _ _ ih1 ih2 ih3 ih4 =>
+    dsimp only [ren]; rw [ih1, ih2, ih3, ih4]
+  | omegaRec _ _ _ _ ihC iht ihf ihp | boolRec _ _ _ _ ihC iht ihf ihp
+  | natRec _ _ _ _ ihC iht ihf ihp =>
+    dsimp only [ren]; rw [ihC, ren_ext (liftRen_comp ρ₁ ρ₂), iht, ihf, ihp]
+  | transportBetaPath _ _ _ _ ihA ihP iha ihu =>
+    dsimp only [ren]; rw [ihA, ihP, ren_ext (liftRen_comp ρ₁ ρ₂), iha, ihu]
+  | qSound _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 =>
+    dsimp only [ren]; rw [ih1, ih2, ih3, ih4, ih5]
+  | pathTrans _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qLift _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren]; rw [ih1, ih2, ih3, ih4, ih5, ih6]
+  | transport _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren]; rw [ih1, ih2, ren_ext (liftRen_comp ρ₁ ρ₂), ih3, ih4, ih5, ih6]
+  | accRec _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | accBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren]; rw [ih1, ih2, ih3, ren_ext (liftRen_comp ρ₁ ρ₂), ih4, ih5, ih6]
+
+private theorem liftSub_comp_liftRen (σ : Nat → Term) (ρ : Nat → Nat) :
+    ∀ x, liftSub σ (liftRen ρ x) = liftSub (fun y => σ (ρ y)) x
+  | 0 => rfl
+  | _ + 1 => rfl
+
+theorem subst_ren (σ : Nat → Term) (ρ : Nat → Nat) :
+    ∀ t, subst σ (ren ρ t) = subst (fun x => σ (ρ x)) t := by
+  intro t
+  induction t generalizing σ ρ with
+  | var x => rfl
+  | type _ | U _ | V _ | vEmpty _ | uType _ | uOmega | uEmpty | uEmpty1 | uEmpty2
+  | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
+  | bool | btrue | bfalse | nat | nzero => rfl
+  | ElU _ ih | vSet _ ih | uEl _ ih | uRec1 _ ih | squash _ ih | squashIn _ ih
+  | uIsSet _ ih | trunc _ ih | truncIn _ ih | truncIsProp _ ih | nsucc _ ih | fst _ ih
+  | snd _ ih | rec1 _ ih | mkRec1 _ ih | proj1 _ ih =>
+    dsimp only [ren, subst]; rw [ih]
+  | uEmpty1Rec _ _ ih1 ih2 | uEmpty2Rec _ _ ih1 ih2 | uQuot _ _ ih1 ih2
+  | squashOut _ _ ih1 ih2 | eps _ _ ih1 ih2 | emptyRec _ _ ih1 ih2
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | refl _ _ ih1 ih2 =>
+    dsimp only [ren, subst]; rw [ih1, ih2]
+  | uPi _ _ ih1 ih2 | uSigma _ _ ih1 ih2 | pi _ _ ih1 ih2 | lam _ _ ih1 ih2
+  | sigma _ _ ih1 ih2 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, subst_ext (liftSub_comp_liftRen σ ρ)]
+  | uExt _ _ _ ih1 ih2 ih3 | path _ _ _ ih1 ih2 ih3 | qMk _ _ _ ih1 ih2 ih3
+  | acc _ _ _ ih1 ih2 ih3 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3]
+  | coeU _ _ _ _ ih1 ih2 ih3 ih4 | boolExt _ _ _ _ ih1 ih2 ih3 ih4
+  | pathSym _ _ _ _ ih1 ih2 ih3 ih4 | accIn _ _ _ _ ih1 ih2 ih3 ih4 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4]
+  | omegaRec _ _ _ _ ihC iht ihf ihp | boolRec _ _ _ _ ihC iht ihf ihp
+  | natRec _ _ _ _ ihC iht ihf ihp =>
+    dsimp only [ren, subst]; rw [ihC, subst_ext (liftSub_comp_liftRen σ ρ), iht, ihf, ihp]
+  | transportBetaPath _ _ _ _ ihA ihP iha ihu =>
+    dsimp only [ren, subst]; rw [ihA, ihP, subst_ext (liftSub_comp_liftRen σ ρ), iha, ihu]
+  | qSound _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4, ih5]
+  | pathTrans _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qLift _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4, ih5, ih6]
+  | transport _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, subst_ext (liftSub_comp_liftRen σ ρ), ih3, ih4, ih5, ih6]
+  | accRec _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | accBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, subst_ext (liftSub_comp_liftRen σ ρ), ih4, ih5, ih6]
+
+private theorem liftSub_var : ∀ x, liftSub Term.var x = Term.var x
+  | 0 => rfl
+  | _ + 1 => rfl
+
+theorem subst_id : ∀ t, subst Term.var t = t := by
+  intro t
+  induction t with
+  | var _ => rfl
+  | type _ | U _ | V _ | vEmpty _ | uType _ | uOmega | uEmpty | uEmpty1 | uEmpty2
+  | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
+  | bool | btrue | bfalse | nat | nzero => rfl
+  | ElU _ ih | vSet _ ih | uEl _ ih | uRec1 _ ih | squash _ ih | squashIn _ ih
+  | uIsSet _ ih | trunc _ ih | truncIn _ ih | truncIsProp _ ih | nsucc _ ih | fst _ ih
+  | snd _ ih | rec1 _ ih | mkRec1 _ ih | proj1 _ ih =>
+    dsimp only [subst]; rw [ih]
+  | uEmpty1Rec _ _ ih1 ih2 | uEmpty2Rec _ _ ih1 ih2 | uQuot _ _ ih1 ih2
+  | squashOut _ _ ih1 ih2 | eps _ _ ih1 ih2 | emptyRec _ _ ih1 ih2
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | refl _ _ ih1 ih2 =>
+    dsimp only [subst]; rw [ih1, ih2]
+  | uPi _ _ ih1 ih2 | uSigma _ _ ih1 ih2 | pi _ _ ih1 ih2 | lam _ _ ih1 ih2
+  | sigma _ _ ih1 ih2 =>
+    dsimp only [subst]; rw [ih1, subst_ext liftSub_var, ih2]
+  | uExt _ _ _ ih1 ih2 ih3 | path _ _ _ ih1 ih2 ih3 | qMk _ _ _ ih1 ih2 ih3
+  | acc _ _ _ ih1 ih2 ih3 =>
+    dsimp only [subst]; rw [ih1, ih2, ih3]
+  | coeU _ _ _ _ ih1 ih2 ih3 ih4 | boolExt _ _ _ _ ih1 ih2 ih3 ih4
+  | pathSym _ _ _ _ ih1 ih2 ih3 ih4 | accIn _ _ _ _ ih1 ih2 ih3 ih4 =>
+    dsimp only [subst]; rw [ih1, ih2, ih3, ih4]
+  | omegaRec _ _ _ _ ihC iht ihf ihp | boolRec _ _ _ _ ihC iht ihf ihp
+  | natRec _ _ _ _ ihC iht ihf ihp =>
+    dsimp only [subst]; rw [subst_ext liftSub_var, ihC, iht, ihf, ihp]
+  | transportBetaPath _ _ _ _ ihA ihP iha ihu =>
+    dsimp only [subst]; rw [ihA, subst_ext liftSub_var, ihP, iha, ihu]
+  | qSound _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 =>
+    dsimp only [subst]; rw [ih1, ih2, ih3, ih4, ih5]
+  | pathTrans _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qLift _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [subst]; rw [ih1, ih2, ih3, ih4, ih5, ih6]
+  | transport _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [subst]; rw [ih1, subst_ext liftSub_var, ih2, ih3, ih4, ih5, ih6]
+  | accRec _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | accBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [subst]; rw [ih1, ih2, subst_ext liftSub_var, ih3, ih4, ih5, ih6]
+
+theorem subst0_shift (a t : Term) : subst0 a (shift t) = t := by
+  dsimp only [subst0, shift]; rw [subst_ren]; exact subst_id t
+
+theorem subst0_var0_ren_liftSucc (t : Term) :
+    subst0 (.var 0) (ren (liftRen (· + 1)) t) = t := by
+  dsimp only [subst0]; rw [subst_ren]
+  have h : ∀ x, sub0 (.var 0) (liftRen (· + 1) x) = .var x := by
+    intro x; cases x <;> rfl
+  rw [subst_ext h]; exact subst_id t
+
+private theorem liftSub_ren_comm (ρ : Nat → Nat) (σ : Nat → Term) :
+    ∀ x, ren (liftRen ρ) (liftSub σ x) = liftSub (fun y => ren ρ (σ y)) x
+  | 0 => rfl
+  | n + 1 => by
+      dsimp only [liftSub, shift]
+      rw [ren_comp, ren_comp]
+      rfl
+
+theorem ren_subst (ρ : Nat → Nat) (σ : Nat → Term) :
+    ∀ t, ren ρ (subst σ t) = subst (fun x => ren ρ (σ x)) t := by
+  intro t
+  induction t generalizing ρ σ with
+  | var _ => rfl
+  | type _ | U _ | V _ | vEmpty _ | uType _ | uOmega | uEmpty | uEmpty1 | uEmpty2
+  | uUnit | uBool | uNat | omega | otrue | ofalse | empty | unit | unitTT
+  | bool | btrue | bfalse | nat | nzero => rfl
+  | ElU _ ih | vSet _ ih | uEl _ ih | uRec1 _ ih | squash _ ih | squashIn _ ih
+  | uIsSet _ ih | trunc _ ih | truncIn _ ih | truncIsProp _ ih | nsucc _ ih | fst _ ih
+  | snd _ ih | rec1 _ ih | mkRec1 _ ih | proj1 _ ih =>
+    dsimp only [ren, subst]; rw [ih]
+  | uEmpty1Rec _ _ ih1 ih2 | uEmpty2Rec _ _ ih1 ih2 | uQuot _ _ ih1 ih2
+  | squashOut _ _ ih1 ih2 | eps _ _ ih1 ih2 | emptyRec _ _ ih1 ih2
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | refl _ _ ih1 ih2 =>
+    dsimp only [ren, subst]; rw [ih1, ih2]
+  | uPi _ _ ih1 ih2 | uSigma _ _ ih1 ih2 | pi _ _ ih1 ih2 | lam _ _ ih1 ih2
+  | sigma _ _ ih1 ih2 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, subst_ext (liftSub_ren_comm ρ σ)]
+  | uExt _ _ _ ih1 ih2 ih3 | path _ _ _ ih1 ih2 ih3 | qMk _ _ _ ih1 ih2 ih3
+  | acc _ _ _ ih1 ih2 ih3 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3]
+  | coeU _ _ _ _ ih1 ih2 ih3 ih4 | boolExt _ _ _ _ ih1 ih2 ih3 ih4
+  | pathSym _ _ _ _ ih1 ih2 ih3 ih4 | accIn _ _ _ _ ih1 ih2 ih3 ih4 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4]
+  | omegaRec _ _ _ _ ihC iht ihf ihp | boolRec _ _ _ _ ihC iht ihf ihp
+  | natRec _ _ _ _ ihC iht ihf ihp =>
+    dsimp only [ren, subst]; rw [ihC, subst_ext (liftSub_ren_comm ρ σ), iht, ihf, ihp]
+  | transportBetaPath _ _ _ _ ihA ihP iha ihu =>
+    dsimp only [ren, subst]; rw [ihA, ihP, subst_ext (liftSub_ren_comm ρ σ), iha, ihu]
+  | qSound _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4, ih5]
+  | pathTrans _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qLift _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | qBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, ih4, ih5, ih6]
+  | transport _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, subst_ext (liftSub_ren_comm ρ σ), ih3, ih4, ih5, ih6]
+  | accRec _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6
+  | accBetaPath _ _ _ _ _ _ ih1 ih2 ih3 ih4 ih5 ih6 =>
+    dsimp only [ren, subst]; rw [ih1, ih2, ih3, subst_ext (liftSub_ren_comm ρ σ), ih4, ih5, ih6]
+
+theorem subst_isProp (σ : Nat → Term) (A : Term) :
+    subst σ (isProp A) = isProp (subst σ A) := by
+  dsimp only [isProp, subst]
+  have h1 : subst (liftSub σ) (shift A) = shift (subst σ A) := by
+    dsimp only [shift]; rw [subst_ren, ren_subst]; rfl
+  have h2 : subst (liftSub (liftSub σ)) (shift (shift A)) = shift (shift (subst σ A)) := by
+    dsimp only [shift]; rw [subst_ren, subst_ren, ren_subst, ren_subst]; rfl
+  rw [h1, h2]
+  rfl
+
 /-! ### Typing (`HasTypeCS`) and Judgmental Conversion (`ConvCS`) in `CcttS` -/
 
 mutual
@@ -1085,6 +1308,9 @@ mutual
     | weaken {Δ t A B} :
         HasTypeCS Δ t A →
         HasTypeCS (B :: Δ) (shift t) (shift A)
+    | weaken1 {Δ A C t B} :
+        HasTypeCS (A :: Δ) t B →
+        HasTypeCS (shift A :: C :: Δ) (ren (liftRen (· + 1)) t) (ren (liftRen (· + 1)) B)
     | type {Δ u} :
         HasTypeCS Δ (.type u) (.type (u + 1))
     -- Coded iterative-set universe `U`, `ElU`, `V`, `vSet`, `uExt`, `coeU`
@@ -1174,8 +1400,9 @@ mutual
         HasTypeCS Δ A (.type u) →
         HasTypeCS Δ a A →
         HasTypeCS Δ (.squashIn a) (El (.squash A))
-    | squashOut {Δ A h u} :
+    | squashOut {Δ A hp h u} :
         HasTypeCS Δ A (.type u) →
+        HasTypeCS Δ hp (isProp A) →
         HasTypeCS Δ h (El (.squash A)) →
         HasTypeCS Δ (.squashOut A h) A
     | boolExt {Δ p q hpq hqp} :
@@ -1184,7 +1411,10 @@ mutual
         HasTypeCS Δ hpq (.ElU (uArrow (.uEl p) (.uEl q))) →
         HasTypeCS Δ hqp (.ElU (uArrow (.uEl q) (.uEl p))) →
         HasTypeCS Δ (.boolExt p q hpq hqp) (.path .omega p q)
-    -- Truncation & global Hilbert choice `eps`
+    -- Coded-set hSet witness, truncation, & global Hilbert choice `eps`
+    | uIsSet {Δ A u} :
+        HasTypeCS Δ A (.U u) →
+        HasTypeCS Δ (.uIsSet A) (isSet (.ElU A))
     | trunc {Δ A u} :
         HasTypeCS Δ A (.type u) →
         HasTypeCS Δ (.trunc A) (.type u)
@@ -1192,6 +1422,9 @@ mutual
         HasTypeCS Δ A (.type u) →
         HasTypeCS Δ a A →
         HasTypeCS Δ (.truncIn a) (.trunc A)
+    | truncIsProp {Δ A u} :
+        HasTypeCS Δ A (.type u) →
+        HasTypeCS Δ (.truncIsProp A) (isProp (.trunc A))
     | eps {Δ A h u} :
         HasTypeCS Δ A (.U u) →
         HasTypeCS Δ h (.trunc (.ElU A)) →
@@ -1301,10 +1534,11 @@ mutual
         HasTypeCS Δ q (.path A a b) →
         HasTypeCS Δ uTerm (subst0 a P) →
         HasTypeCS Δ (.transport A P a b q uTerm) (subst0 b P)
-    | transportBetaPath {Δ A P a uTerm u v} :
+    | transportBetaPath {Δ A P a hp uTerm u v} :
         HasTypeCS Δ A (.type u) →
         HasTypeCS (A :: Δ) P (.type v) →
         HasTypeCS Δ a A →
+        HasTypeCS Δ hp (isProp (.path A a a)) →
         HasTypeCS Δ uTerm (subst0 a P) →
         HasTypeCS Δ (.transportBetaPath A P a uTerm)
           (.path (subst0 a P)
@@ -1598,6 +1832,88 @@ theorem el_proof_irrel {Δ p u v}
   have hproj : ConvCS Δ (.proj1 u) (.proj1 v) (.pi A .empty) :=
     .trans (.pi_eta hA hpu) (.trans hlam (.symm (.pi_eta hA hpv)))
   exact .trans (.rec1_eta hu) (.trans (.cong_mkRec1 hproj) (.symm (.rec1_eta hv)))
+
+/-- **Derived `IsProp (Π x : A, El (P x))`**, proved purely from `el_proof_irrel`,
+    `pi_eta`, `cong_lam`, and `refl` (zero new logic axioms!). -/
+def piElIsPropTerm (A P : Term) : Term :=
+  .lam (.pi A (El P))
+    (.lam (shift (.pi A (El P)))
+      (.refl (shift (shift (.pi A (El P)))) (.var 1)))
+
+theorem HasTypeCS.piEl_isProp {Δ A P u}
+    (hA : HasTypeCS Δ A (.type u))
+    (hP : HasTypeCS (A :: Δ) P .omega) :
+    HasTypeCS Δ (piElIsPropTerm A P) (isProp (.pi A (El P))) := by
+  let T : Term := .pi A (El P)
+  have hElP : HasTypeCS (A :: Δ) (El P) (.type 0) :=
+    .rec1 (.pi (.path .omega hP .ofalse) .empty)
+  have hT : HasTypeCS Δ T (.type (max u 0)) := .pi hA hElP
+  have hT1 : HasTypeCS (T :: Δ) (shift T) (.type (max u 0)) := hT.weaken
+  have hT2 : HasTypeCS (shift T :: T :: Δ) (shift (shift T)) (.type (max u 0)) := hT1.weaken
+  have hA2 : HasTypeCS (shift T :: T :: Δ) (shift (shift A)) (.type u) := hA.weaken.weaken
+  have hP2 : HasTypeCS (shift (shift A) :: shift T :: T :: Δ)
+      (ren (liftRen (· + 1)) (ren (liftRen (· + 1)) P)) .omega :=
+    hP.weaken1.weaken1
+  have hf : HasTypeCS (shift T :: T :: Δ) (.var 1) (shift (shift T)) := .var rfl
+  have hg : HasTypeCS (shift T :: T :: Δ) (.var 0) (shift (shift T)) := .var rfl
+  have hfx0 : HasTypeCS (shift (shift A) :: shift T :: T :: Δ)
+      (.app (shift (.var 1)) (.var 0))
+      (subst0 (.var 0) (ren (liftRen (· + 1)) (El (ren (liftRen (· + 1)) (ren (liftRen (· + 1)) P))))) :=
+    .app hf.weaken (.var rfl)
+  have hgx0 : HasTypeCS (shift (shift A) :: shift T :: T :: Δ)
+      (.app (shift (.var 0)) (.var 0))
+      (subst0 (.var 0) (ren (liftRen (· + 1)) (El (ren (liftRen (· + 1)) (ren (liftRen (· + 1)) P))))) :=
+    .app hg.weaken (.var rfl)
+  rw [subst0_var0_ren_liftSucc] at hfx0 hgx0
+  have hbody : ConvCS (shift (shift A) :: shift T :: T :: Δ)
+      (.app (shift (.var 1)) (.var 0))
+      (.app (shift (.var 0)) (.var 0))
+      (El (ren (liftRen (· + 1)) (ren (liftRen (· + 1)) P))) :=
+    el_proof_irrel hP2 hfx0 hgx0
+  have hlam : ConvCS (shift T :: T :: Δ)
+      (.lam (shift (shift A)) (.app (shift (.var 1)) (.var 0)))
+      (.lam (shift (shift A)) (.app (shift (.var 0)) (.var 0)))
+      (shift (shift T)) :=
+    .cong_lam (.refl hA2) hbody
+  have hfg : ConvCS (shift T :: T :: Δ) (.var 1) (.var 0) (shift (shift T)) :=
+    .trans (.pi_eta hA2 hf) (.trans hlam (.symm (.pi_eta hA2 hg)))
+  have hpathConv : ConvCS (shift T :: T :: Δ)
+      (.path (shift (shift T)) (.var 1) (.var 1))
+      (.path (shift (shift T)) (.var 1) (.var 0)) (.type (max u 0)) :=
+    .cong_path (.refl hT2) (.refl hf) hfg
+  exact .lam hT (.lam hT1 (.conv (.refl hT2 hf) hpathConv))
+
+/-- **Derived `IsProp (Path (ElU A) a b)`** for any Aczel-coded set `A : U u`,
+    obtained by applying `uIsSet A : IsSet (ElU A)` to `a` and `b`. -/
+theorem HasTypeCS.uPath_isProp {Δ A a b u}
+    (hAU : HasTypeCS Δ A (.U u))
+    (ha : HasTypeCS Δ a (.ElU A))
+    (hb : HasTypeCS Δ b (.ElU A)) :
+    HasTypeCS Δ (.app (.app (.uIsSet A) a) b) (isProp (.path (.ElU A) a b)) := by
+  have h1 := HasTypeCS.app (.uIsSet hAU) ha
+  have hsub1 : subst0 a (.pi (shift (.ElU A)) (isProp (.path (shift (shift (.ElU A))) (.var 1) (.var 0)))) =
+      .pi (.ElU A) (isProp (.path (shift (.ElU A)) (shift a) (.var 0))) := by
+    dsimp only [subst0, subst]
+    rw [subst_isProp]
+    have hs1 : subst (sub0 a) (shift (.ElU A)) = .ElU A := subst0_shift a (.ElU A)
+    have hs2 : subst (liftSub (sub0 a)) (shift (shift (.ElU A))) = shift (.ElU A) := by
+      dsimp only [shift]; rw [subst_ren, subst_ren]
+      have h : ∀ x, liftSub (sub0 a) ((x + 1) + 1) = ren (· + 1) (Term.var x) := fun _ => rfl
+      rw [subst_ext h, ← ren_subst (· + 1) Term.var, subst_id]
+    dsimp only [subst, liftSub, sub0]
+    rw [hs1, hs2]
+  rw [hsub1] at h1
+  have h2 := HasTypeCS.app h1 hb
+  have hsub2 : subst0 b (isProp (.path (shift (.ElU A)) (shift a) (.var 0))) =
+      isProp (.path (.ElU A) a b) := by
+    dsimp only [subst0]; rw [subst_isProp]
+    dsimp only [subst]
+    have hA' : subst (sub0 b) (shift (.ElU A)) = .ElU A := subst0_shift b (.ElU A)
+    have ha' : subst (sub0 b) (shift a) = a := subst0_shift b a
+    rw [hA', ha']
+    rfl
+  rw [hsub2] at h2
+  exact h2
 
 end CcttS
 
@@ -1924,7 +2240,8 @@ mutual
       have hPi : CcttS.HasTypeCS (fwdSCtx Γ) (.pi (.ElU (fwdS _)) (CcttS.El (fwdS _))) (.type _) :=
         .pi (.ElU hAU) hElP
       have hfE := elU_conv_el (fwdS_sound hf)
-      have hout := CcttS.HasTypeCS.squashOut hPi hfE
+      have hPiProp := CcttS.HasTypeCS.piEl_isProp (.ElU hAU) hPO
+      have hout := CcttS.HasTypeCS.squashOut hPi hPiProp hfE
       have happ := CcttS.HasTypeCS.app hout (fwdS_sound ha)
       exact elU_of_el (by rw [fwdS_subst0]; exact happ)
     | .propext (P := P) (Q := Q) (hPQ := hPQ) (hQP := hQP) hP hQ hPQ' hQP' =>
@@ -2032,7 +2349,8 @@ mutual
       have hPath : CcttS.HasTypeCS (fwdSCtx Γ) (.path (.ElU (fwdS _)) (fwdS _) (fwdS _)) (.type _) :=
         .path (.ElU hAU) ha' hb'
       have hqE := elU_conv_el (fwdS_sound hq)
-      have hqP := CcttS.HasTypeCS.squashOut hPath hqE
+      have hPathProp := CcttS.HasTypeCS.uPath_isProp hAU ha' hb'
+      have hqP := CcttS.HasTypeCS.squashOut hPath hPathProp hqE
       have hu' := fwdS_sound hu; rw [fwdS_subst0] at hu'
       have hres := CcttS.HasTypeCS.transport (.ElU hAU) (.ElU hPU) ha' hb' hqP hu'
       rw [fwdS_subst0]; exact hres
@@ -2092,7 +2410,7 @@ mutual
       have hAU := elU_conv_type (fwdS_sound hA)
       have hT : CcttS.HasTypeCS (fwdSCtx Γ) (.trunc (.ElU (fwdS _))) (.type _) := .trunc (.ElU hAU)
       have hhE := elU_conv_el (fwdS_sound hh)
-      exact .eps hAU (.squashOut hT hhE)
+      exact .eps hAU (.squashOut hT (.truncIsProp (.ElU hAU)) hhE)
     | .conv ht hAB =>
       have hAB' := CcttS.ConvCS.cong_ElU (.conv_ty (fwdS_defConv_sound hAB) .elU_uType)
       exact .conv (fwdS_sound ht) hAB'
@@ -2247,7 +2565,8 @@ theorem fwdS_pathConv_sound {Γ t u A} (h : CicS.PathConvS Γ t u A) :
     have hPU := elU_conv_type (fwdS_sound hP)
     have ha' := fwdS_sound ha
     have hu' := fwdS_sound hu; rw [fwdS_subst0] at hu'
-    have hbp := CcttS.HasTypeCS.transportBetaPath (.ElU hAU) (.ElU hPU) ha' hu'
+    have hPathProp := CcttS.HasTypeCS.uPath_isProp hAU ha' ha'
+    have hbp := CcttS.HasTypeCS.transportBetaPath (.ElU hAU) (.ElU hPU) ha' hPathProp hu'
     rw [fwdS_subst0]
     exact ⟨_, hbp⟩
   | beta_quot hA hR hB hf hresp ha =>
