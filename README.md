@@ -42,4 +42,4 @@ This project addresses all four systematically, combining pen-and-paper semantic
 | Phase 4a | Lean 4 mechanization of Reverse $\mathcal{L} + \mathcal{S}_{\mathrm{hSet}} \to \mathsf{CIC}$ translation (Thm 6a), type-equality-free conservativity (Thm 3b), & Stratum $\mathcal{H}$ obstruction (Thm 6b) | Complete |
 | Phase 4b | Prototype bidirectional translator (`tool/`) on pure-logic/math benchmarks | Complete |
 | Phase 5 | LaTeX paper draft, related-work positioning, and reproducible artifact packaging | Complete |
-| Phase 6 | Adversarial audit, axiom/sorry checks, visual PDF review, submission readiness | Pending |
+| Phase 6 | Adversarial audit, axiom/sorry checks, visual PDF review, submission readiness | Complete |

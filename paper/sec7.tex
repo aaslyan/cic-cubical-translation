@@ -21,7 +21,7 @@ All formal proofs reside in \code{formal/CicCubical/} using Lean~4 (\code{v4.26.
 \midrule
 \tcode{IterSet.lean} & 340 & \tcode{V.ext}, \tcode{U\_empty\_ext}, \tcode{eps\_exists\_from\_ac} & \tcode{propext, Quot.sound} (+\tcode{choice} for \tcode{eps\_exists}) \\
 \tcode{TransS.lean} & 2,308 & \tcode{el\_proof\_irrel}, \tcode{fwdS\_sound}, \tcode{fwdS\_cast\_sound} (Thm.~\ref{thm:fwdS}) & none ($0$ axioms) \\
-\tcode{NonConservativity.lean} & 2,291 & \tcode{ccttS\_proves\_\allowbreak empty1\_eq\_empty2}; \tcode{cicS\_not\_*} (Thm.~\ref{thm:noncons}) & \tcode{[]} (syntactic); \tcode{propext, choice, Quot.sound} (models) \\
+\tcode{NonConservativity.lean} & 2,291 & \tcode{ccttS\_proves\_\allowbreak empty1\_eq\_empty2}; \tcode{cicS\_not\_*} (Thm.~\ref{thm:noncons}) & none (syntactic); \tcode{propext, choice, Quot.sound} (models) \\
 \tcode{EpsElim.lean} & 3,042 & \tcode{eps\_elim} (Thm.~\ref{thm:eps-elim}); \tcode{eps\_elim\_sharp} (Thm.~\ref{thm:eps-sharp}) & \tcode{propext} (4a); \tcode{propext, choice, Quot.sound} (4b) \\
 \midrule
 \tcode{ModelCore.lean} & 886 & \tcode{presheaf\_lem\_\allowbreak obstruction}, \tcode{el\_strict\_irrel}, \tcode{kan\_hprop\_\allowbreak dec\_splitting}, \tcode{hset\_ac}, \tcode{bz\_loop\_ne\_refl} (Thm.~\ref{thm:consistency} core) & \tcode{propext, Classical.choice, Quot.sound} \\
